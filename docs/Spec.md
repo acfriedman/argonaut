@@ -1,6 +1,7 @@
 # Shorthand spec
 
-Draft, 2026-11-14. Nothing is built yet; this is what the first versions should be.
+2026-11-14. The first two [milestones](#milestones), the language with its CLI and the panel, are built;
+sharing is next.
 
 ## What it is
 
@@ -48,8 +49,13 @@ A target typed on its own (`te`) runs its collection's default verb, if it has o
 ### The file
 
 The personal file is `~/.config/shorthand/shorthand.toml`, where a dotfiles repo can link it into place;
-Settings can point elsewhere. It is [TOML](https://toml.io). The top-level `include` and `verbs` keys are
-reserved; every other top-level table is a collection of targets.
+Settings can point elsewhere, and `$SHORTHAND_CONFIG` overrides both. The app writes a starter file there on
+first launch. The top-level `include` and `verbs` keys are reserved; every other top-level table is a
+collection of targets.
+
+It is [TOML](https://toml.io), read by Shorthand's own reader so every key knows its line and column. It
+reads the parts a phrases file uses: comments, strings in all four forms, `true` and `false`, arrays,
+`[tables]`, and inline tables, which may span lines. Numbers, dates, and `[[arrays of tables]]` are errors.
 
 ```toml
 include = [
@@ -133,7 +139,8 @@ query keeps its case.
   when the expanded template is a URL with a scheme, as typed when it is a path, and quoted for the shell
   in `run`.
 - Fields expand first, then `{q}`, so a field can hold `{q}` itself, as `search` does above.
-- A path starting with `~` starts in the home folder.
+- A path starting with `~` starts in the home folder. In `run`, fields go in as written, so the shell
+  expands `~` itself; only the query is quoted.
 - `{{` and `}}` are literal braces.
 
 ### Resolving a phrase
@@ -150,6 +157,8 @@ A key that is both a verb and a default verb's target resolves as the verb, and 
 about it.
 
 ### Includes and trust
+
+Not built yet: until milestone 3, `include` is reported as an error and ignored.
 
 `include` lists other files, each a table with a `path` and an optional `trust`. Paths are relative to the
 file that includes them, and included files may include others; a cycle is an error.
@@ -177,6 +186,7 @@ app. A banner under the list shows problems with the files.
 
 The list follows the part of the phrase being typed:
 
+- **Nothing typed:** every verb, in file order.
 - **First word:** verbs, and the targets of collections with a default verb.
 - **After a verb that takes a collection:** that collection's targets.
 - **After the target, or a verb that takes none:** one row, the resolved action, updating with the query.
@@ -211,9 +221,12 @@ so a misspelled key can't quietly do nothing.
   and a `Settings` scene (hotkey, file path, launch at login). No Dock icon: the app runs as an accessory.
 - The panel is an `NSPanel` that floats, joins every Space, and takes the keyboard without activating the
   app, so focus returns to where it was when it closes. It hosts SwiftUI through `NSHostingView`, since a
-  SwiftUI window can't be a non-activating panel. That and the hotkey are the app's only AppKit and Carbon.
+  SwiftUI window can't be a non-activating panel. The phrase field is an `NSTextField`, so the arrow keys,
+  Tab, Return, and Escape reach the panel before the field editor acts on them. Those and the hotkey are
+  the app's only AppKit and Carbon.
 - The hotkey goes through Carbon's `RegisterEventHotKey`, which needs no Accessibility permission. It
-  defaults to ⌥Space; ⌘Space belongs to Spotlight unless you turn that off in System Settings.
+  defaults to ⌥Space, and Settings offers ⌃⌥Space, ⇧⌘Space, and Hyper-Space; a recorder for any key can
+  come later. ⌘Space belongs to Spotlight unless you turn that off in System Settings.
 - `NSWorkspace` opens URLs and paths in the named app. `run` commands go through a login `zsh`, so they
   see your `PATH`; one that fails marks the menu bar icon with its output under Problems.
 - Launch at login uses `SMAppService`, which needs an app bundle ([Building](#building)).
@@ -253,11 +266,15 @@ ones above it, and each has a `README.md` as its page:
 | `shorthand` | the CLI |
 | `ShorthandTests` | Swift Testing; the language is tested without any UI |
 
-TOML parsing sits behind `ShorthandConfig`, so the library can change without touching the rest.
+`ShorthandConfig` reads TOML itself, so every problem has a line and column and the package has no
+dependencies.
 
 ### Building
 
-`swift build`, and `swift run ShorthandApp` while developing. `Scripts/bundle.sh` wraps a
+`swift build`, and `swift run ShorthandApp` while developing. `SHORTHAND_SNAPSHOT=<png>` makes the app
+write the panel to a PNG and quit, after typing `SHORTHAND_TYPE` and moving down `SHORTHAND_DOWN` rows, so
+the panel can be reviewed from a script; a snapshot doesn't take the keyboard or register the hotkey.
+`Scripts/bundle.sh` (milestone 3) will wrap a
 release build in `Shorthand.app` with an `Info.plist` (`LSUIElement`) and an ad hoc signature, for launch
 at login and for handing to teammates. Signed and notarized releases come later.
 
@@ -276,9 +293,10 @@ at login and for handing to teammates. Signed and notarized releases come later.
 
 ## Milestones
 
-1. **The language and the CLI.** `ShorthandConfig`, `ShorthandMatch`, `ShorthandLaunch` and the four
-   commands, with tests, so the language gets real use from a terminal before any UI exists.
-2. **The panel.** The menu bar app, hotkey, panel with matching and preview, live reload and problems.
+1. **The language and the CLI** (built). `ShorthandConfig`, `ShorthandMatch`, `ShorthandLaunch` and the
+   four commands, with tests, so the language gets real use from a terminal before any UI exists.
+2. **The panel** (built). The menu bar app, hotkey, panel with matching and preview, live reload and
+   problems.
 3. **Sharing.** Includes with trust, an example team repo that runs `shorthand check` in CI, the app
    bundle, and launch at login.
 
@@ -294,7 +312,4 @@ at login and for handing to teammates. Signed and notarized releases come later.
 ## Open questions
 
 - **Name.** Shorthand is a working name.
-- **TOML library.** It must report line and column for errors and for keys; TOMLKit is the first one to
-  try.
-- **Default hotkey.** ⌥Space, or Hyper-Space for people with a Hyper key.
 - **License**, if it's shared beyond a team.
