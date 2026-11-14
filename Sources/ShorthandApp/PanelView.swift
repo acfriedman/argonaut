@@ -88,9 +88,11 @@ struct PanelView: View {
         }
     }
 
-    /// The first problem with the file, or the last failed run, with how many more there are.
+    /// The first error in the file, or the last failed run, with how many more errors there are.
     private var problemMessage: String? {
-        let problems = model.library.problems
+        // Warnings stay in the menu and `shorthand check`, since some, like a key that is both a verb and a
+        // target, can be meant.
+        let problems = model.library.problems.filter { $0.severity == .error }
         if let first = problems.first {
             let name = URL(fileURLWithPath: first.location.file).lastPathComponent
             let more = problems.count > 1 ? " (and \(problems.count - 1) more)" : ""

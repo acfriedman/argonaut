@@ -182,7 +182,7 @@ a file someone else edits. Pulling a team repo can't make your machine run anyth
 ## The panel
 
 One text field over a list of rows. Each row shows a key, its title, and what Return will open with which
-app. A banner under the list shows problems with the files.
+app. A banner under the list shows errors in the files; warnings stay in the menu and `shorthand check`.
 
 The list follows the part of the phrase being typed:
 
