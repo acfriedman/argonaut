@@ -1,0 +1,24 @@
+{
+  "originHash" : "31469357768fcdefc57fcca9a73c5b210e9f91103de46624a2bf4a06125ef409",
+  "pins" : [
+    {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax.git",
+      "state" : {
+        "revision" : "9de99a78f099e59caf2b2beec65a4c45d54b2081",
+        "version" : "603.0.1"
+      }
+    },
+    {
+      "identity" : "swiftlucid",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/acfriedman/SwiftLucid",
+      "state" : {
+        "revision" : "fa53cb6577af7691fb092e63ea9fa6260d376f41",
+        "version" : "0.2.0"
+      }
+    }
+  ],
+  "version" : 3
+}
