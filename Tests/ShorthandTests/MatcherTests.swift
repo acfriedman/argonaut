@@ -18,13 +18,15 @@ struct MatcherTests {
         #expect(byTitle.first?.key == "te")
     }
 
-    /// Checks that a verb that needs a target completes rather than runs, and one that doesn't runs.
+    /// Checks that a verb with an app opens it, one that needs a target and has no app completes, and one that
+    /// needs nothing runs.
     ///
     /// - Throws: When the matcher offers no row, which fails the test.
     @Test func verbRowsCompleteOrRun() throws {
         let firefox = try #require(Fixture.matcher.candidates(for: "ff").first)
-        #expect(firefox.outcome == .complete)
+        #expect(firefox.outcome == .perform(.launch("Firefox")))
         #expect(firefox.completion == "ff ")
+        #expect(Fixture.matcher.candidates(for: "gco").first?.outcome == .complete)
         let src = try #require(Fixture.matcher.candidates(for: "src").first)
         guard case .perform = src.outcome else {
             Issue.record("src doesn't run")

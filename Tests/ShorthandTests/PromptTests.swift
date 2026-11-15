@@ -18,12 +18,22 @@ struct PromptTests {
         #expect(try submission == .perform(.open(#require(URL(string: "https://www.economist.com")), app: "Firefox")))
     }
 
-    /// Checks that Return on a verb that needs a target completes it instead of doing nothing.
+    /// Checks that Return on a verb that needs a target, and has no app to open, completes it instead.
     @Test func returnCompletesAVerbThatNeedsMore() {
+        var prompt = Prompt(matcher: Fixture.matcher)
+        prompt.type("gco")
+        let submission = prompt.submit()
+        #expect(submission == .completed)
+        #expect(prompt.text == "gco ")
+    }
+
+    /// Checks that Return on a verb with an app opens the app, while Tab still completes to choose a target.
+    @Test func returnOpensAVerbsAppAndTabCompletes() {
         var prompt = Prompt(matcher: Fixture.matcher)
         prompt.type("ff")
         let submission = prompt.submit()
-        #expect(submission == .completed)
+        #expect(submission == .perform(.launch("Firefox")))
+        prompt.complete()
         #expect(prompt.text == "ff ")
     }
 

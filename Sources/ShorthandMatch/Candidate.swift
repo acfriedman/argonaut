@@ -54,6 +54,8 @@ public struct Candidate: Sendable, Hashable, Identifiable {
             return (url.isFileURL ? url.standardizedFileURL.path : url.absoluteString).lowercased()
         case let .run(command):
             return command.lowercased()
+        case let .launch(app):
+            return "app:" + app.lowercased()
         }
     }
 }

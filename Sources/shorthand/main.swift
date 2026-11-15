@@ -100,6 +100,8 @@ func described(_ action: Action) -> String {
         return "open \(place)" + (app.map { " with \($0)" } ?? "")
     case let .run(command):
         return "run \(command)"
+    case let .launch(app):
+        return "launch \(app)"
     }
 }
 

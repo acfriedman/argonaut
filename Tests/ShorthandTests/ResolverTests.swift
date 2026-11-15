@@ -69,7 +69,7 @@ struct ResolverTests {
     ///   - reason: Part of the reason it should give.
     @Test(arguments: [
         ("", "Type a phrase"),
-        ("ff", "`ff` needs a target from `sites`"),
+        ("gco", "`gco` needs a target from `repos`"),
         ("ff nope", "`sites` has no `nope`"),
         ("g", "`g` needs a search"),
         ("zzz", "Nothing is named `zzz`")

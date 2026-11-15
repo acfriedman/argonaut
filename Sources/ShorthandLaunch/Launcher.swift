@@ -33,6 +33,8 @@ public struct Launcher: Sendable {
             try await open(url, in: app)
         case let .run(command):
             try await run(command)
+        case let .launch(app):
+            try await launch(app)
         }
     }
 
@@ -81,19 +83,36 @@ public struct Launcher: Sendable {
         }
     }
 
+    /// Opens an app on its own.
+    ///
+    /// - Parameter app: The app's name or bundle identifier.
+    /// - Throws: ``LaunchError`` when no app has that name, or the system won't open it.
+    private func launch(_ app: String) async throws(LaunchError) {
+        guard let location = Self.application(named: app, toOpen: URL(string: "https://example.com")) else {
+            throw LaunchError(description: "No app is named “\(app)”.")
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        do {
+            _ = try await NSWorkspace.shared.openApplication(at: location, configuration: configuration)
+        } catch {
+            throw LaunchError(description: "Couldn't open \(app): \(error.localizedDescription)")
+        }
+    }
+
     /// Finds an app by bundle identifier or name.
     ///
     /// - Parameters:
     ///   - name: A bundle identifier such as `org.mozilla.firefox`, or a name such as `Firefox`.
-    ///   - url: What it will open, since the apps that can open it are searched first.
+    ///   - url: What it will open, since the apps that can open it are searched first; `nil` skips that search.
     /// - Returns: The app's location, or `nil` when no app has that identifier or name.
-    public static func application(named name: String, toOpen url: URL) -> URL? {
+    public static func application(named name: String, toOpen url: URL?) -> URL? {
         let workspace = NSWorkspace.shared
         if let identified = workspace.urlForApplication(withBundleIdentifier: name) {
             return identified
         }
         let bundleName = name.lowercased().hasSuffix(".app") ? name : name + ".app"
-        let handler = workspace.urlsForApplications(toOpen: url).first {
+        let handler = url.flatMap(workspace.urlsForApplications(toOpen:))?.first {
             $0.lastPathComponent.caseInsensitiveCompare(bundleName) == .orderedSame
         }
         if let handler {

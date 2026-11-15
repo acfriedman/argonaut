@@ -9,6 +9,9 @@ public enum Action: Sendable, Hashable {
     /// Runs a shell command.
     case run(String)
 
+    /// Opens an app on its own, by name or bundle identifier, as a verb with `with` does when typed alone.
+    case launch(String)
+
     /// The action as the panel shows it: what opens and in which app, or the command.
     public var summary: String {
         switch self {
@@ -19,6 +22,8 @@ public enum Action: Sendable, Hashable {
             return app.map { "\(place) in \($0)" } ?? place
         case let .run(command):
             return "$ \(command)"
+        case let .launch(app):
+            return app
         }
     }
 }
@@ -102,6 +107,10 @@ public struct Resolver: Sendable {
                 return resolve(verb, target: nil, query: rest(of: words, from: 1))
             }
             guard words.count > 1 else {
+                // A verb with an app, typed alone, opens the app: `ff` opens Firefox.
+                if let app = verb.app, verb.run == nil {
+                    return .success(Resolution(action: .launch(app), verb: verb, target: nil, remark: nil))
+                }
                 return .failure(Unresolved(reason: "`\(verb.key)` needs a target from `\(name)`."))
             }
             guard let target = vocabulary.collection(name)?.target(words[1].lowercased()) else {

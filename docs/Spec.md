@@ -118,7 +118,7 @@ work, and adding a site is one line that every site verb picks up.
 | `takes` | the collection whose targets the verb takes; without it, the verb takes no target |
 | `open` | what to open without a query: a URL or a path, as a [template](#templates) |
 | `query` | what to open with a query, as a template that uses `{q}` |
-| `with` | the app that opens it, by name or bundle identifier; without it, the system default |
+| `with` | the app that opens it, by name or bundle identifier; without it, the system default. A verb that takes a collection and has `with` opens the app when typed alone, as `ff` opens Firefox |
 | `run` | a shell command to run instead of opening anything, as a template; one that uses `{q}` waits for a query; trusted files only |
 | `default` | `true` to run this verb for a target typed on its own; at most one per collection |
 
@@ -234,7 +234,7 @@ outranks how well a word matched, after an exact key; ties keep file order, so t
 
 | Key | Does |
 | --- | --- |
-| Return | runs the highlighted row; on a verb that takes a collection, completes it like Tab |
+| Return | runs the highlighted row; on a verb that takes a collection and has no app, completes it like Tab |
 | Tab | completes the highlighted row's key and adds a space |
 | ↑ ↓ | moves the highlight |
 | Esc | clears the text, then closes the panel |

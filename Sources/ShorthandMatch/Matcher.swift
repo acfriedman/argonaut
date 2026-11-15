@@ -213,11 +213,15 @@ extension Matcher {
     /// The row for a verb typed as the first word.
     ///
     /// - Parameter verb: The verb.
-    /// - Returns: A row that completes the verb when it needs a target or a search, and runs it otherwise.
+    /// - Returns: A row that opens the verb's app when it has one, completes the verb when it needs a target
+    ///   or a search, and runs it otherwise.
     private func candidate(for verb: Verb) -> Candidate {
         let detail: String
         let outcome: Candidate.Outcome
-        if let takes = verb.takes {
+        if let takes = verb.takes, let app = verb.app, verb.run == nil {
+            // Return opens the app, as `ff` opens Firefox; Tab still completes to choose a target.
+            (detail, outcome) = (app, .perform(.launch(app)))
+        } else if let takes = verb.takes {
             (detail, outcome) = ("Choose from \(takes)", .complete)
         } else if resolver.needsQuery(verb, target: nil) {
             (detail, outcome) = ("Type a search", .complete)
