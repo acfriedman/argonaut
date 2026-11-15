@@ -193,7 +193,7 @@ extension Matcher {
         let outcome: Candidate.Outcome
         if let takes = verb.takes {
             (detail, outcome) = ("Choose from \(takes)", .complete)
-        } else if verb.open == nil, verb.run == nil {
+        } else if resolver.needsQuery(verb, target: nil) {
             (detail, outcome) = ("Type a search", .complete)
         } else {
             switch resolver.resolve(verb, target: nil, query: nil) {
@@ -231,6 +231,7 @@ extension Matcher {
         let detail: String
         let outcome: Candidate.Outcome
         switch resolver.resolve(verb, target: target, query: nil) {
+        case _ where resolver.needsQuery(verb, target: target): (detail, outcome) = ("Type a search", .complete)
         case let .success(resolution): (detail, outcome) = (resolution.action.summary, .perform(resolution.action))
         case let .failure(unresolved): (detail, outcome) = (unresolved.reason, .unavailable)
         }

@@ -119,7 +119,7 @@ work, and adding a site is one line that every site verb picks up.
 | `open` | what to open without a query: a URL or a path, as a [template](#templates) |
 | `query` | what to open with a query, as a template that uses `{q}` |
 | `with` | the app that opens it, by name or bundle identifier; without it, the system default |
-| `run` | a shell command to run instead of opening anything, as a template; trusted files only |
+| `run` | a shell command to run instead of opening anything, as a template; one that uses `{q}` waits for a query; trusted files only |
 | `default` | `true` to run this verb for a target typed on its own; at most one per collection |
 
 A verb has `open`, `query` or both, or else `run`.

@@ -32,6 +32,13 @@ struct MatcherTests {
         }
     }
 
+    /// Checks that a command verb or target that needs a query completes on Return instead of running.
+    @Test func rowsThatNeedAQueryComplete() {
+        let matcher = Matcher(resolver: Resolver(vocabulary: Fixture.read("[verbs.app]\nrun = \"open -a {q}\"\n")))
+        #expect(matcher.candidates(for: "app").first?.outcome == .complete)
+        #expect(Fixture.matcher.candidates(for: "gco ").first?.outcome == .complete)
+    }
+
     /// Checks that after a verb and a space, the rows are that verb's targets.
     @Test func listsTargetsAfterAVerb() {
         let all = Fixture.matcher.candidates(for: "ff ")

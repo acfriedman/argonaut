@@ -114,6 +114,9 @@ public struct Resolver: Sendable {
     public func resolve(_ verb: Verb, target: Target?, query: String?) -> Result<Resolution, Unresolved> {
         let fields = target?.fields ?? [:]
         if let run = verb.run {
+            guard !needsQuery(verb, target: target) || !(query ?? "").isEmpty else {
+                return .failure(Unresolved(reason: "`\(verb.key)` needs a search."))
+            }
             guard let expansion = run.expand(fields: fields, query: query, home: home, asShell: true) else {
                 return .failure(missing(run, verb: verb, target: target))
             }
@@ -180,5 +183,17 @@ public struct Resolver: Sendable {
     private func missing(_ template: Template, verb: Verb, target: Target?) -> Unresolved {
         let field = template.missingFields(in: target?.fields ?? [:]).first ?? "a field"
         return Unresolved(reason: "`\(target?.key ?? verb.key)` has no `\(field)`, which `\(verb.key)` needs.")
+    }
+
+    /// Whether a verb can't run without a query: it only searches, or its command uses `{q}`.
+    ///
+    /// - Parameters:
+    ///   - verb: The verb.
+    ///   - target: Its target, whose fields may hold `{q}` for the command.
+    /// - Returns: `true` when the verb needs a query, so the panel asks for one instead of running it.
+    public func needsQuery(_ verb: Verb, target: Target?) -> Bool {
+        guard verb.open == nil else { return false }
+        guard let run = verb.run else { return true }
+        return run.usesQuery || run.fields.contains { target?.fields[$0]?.usesQuery == true }
     }
 }

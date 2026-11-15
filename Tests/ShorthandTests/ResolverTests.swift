@@ -51,6 +51,17 @@ struct ResolverTests {
         #expect(resolution.action == .run("cd ~/src/api && git checkout 'main'"))
     }
 
+    /// Checks that a command that uses the query waits for one rather than running with it empty.
+    @Test func commandsThatUseTheQueryNeedOne() {
+        let resolver = Resolver(vocabulary: Fixture.read("[verbs.app]\nrun = \"open -a {q}\"\n"), home: "/h")
+        guard case let .failure(unresolved) = resolver.resolve("app") else {
+            Issue.record("`app` ran without a query")
+            return
+        }
+        #expect(unresolved.reason.contains("needs a search"))
+        #expect((try? resolver.resolve("app Terminal").get().action) == .run("open -a 'Terminal'"))
+    }
+
     /// Checks why a phrase does nothing, for each way it can fall short.
     ///
     /// - Parameters:
