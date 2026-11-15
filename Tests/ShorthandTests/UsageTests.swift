@@ -35,8 +35,8 @@ struct UsageTests {
     @Test func offersPhrasesFoundByAnyWord() {
         #expect(matcher.candidates(for: "chi").first?.key == "ff te china")
         let rows = matcher.candidates(for: "te")
-        #expect(rows.first?.key == "te")
-        #expect(rows.last?.key == "ff te china")
+        #expect(rows.map(\.key).prefix(2) == ["te", "ff te china"])
+        #expect(!rows.contains { $0.key == "ff te" }, "`ff te` opens what `te` does")
     }
 
     /// Checks that continuations match whole typed words and the start of the one being typed, most used first.
@@ -90,6 +90,22 @@ struct UsageTests {
     @Test func ordersTheRestByUse() {
         let rows = Matcher(resolver: Fixture.resolver, usage: Usage(counts: ["ff yt": 4])).candidates(for: "ff ")
         #expect(rows.map(\.key) == ["ff yt", "te", "hn"])
+    }
+
+    /// Checks that of two rows that open the same page, only the higher one is listed.
+    @Test func mergesRowsThatGoToTheSamePlace() {
+        let rows = Matcher(resolver: Fixture.resolver, usage: Usage(counts: ["ff te": 2, "ch te": 1]))
+            .candidates(for: "")
+        #expect(rows.first?.key == "ff te")
+        #expect(!rows.contains { $0.key == "ch te" })
+    }
+
+    /// Checks that a query the phrase left out isn't counted or shown, so a misfire isn't offered back.
+    @Test func dropsQueriesThePhraseLeftOut() {
+        #expect(Fixture.matcher.candidates(for: "ff hn rust").first?.phrase == "ff hn")
+        let rows = Matcher(resolver: Fixture.resolver, usage: Usage(counts: ["ff hn rust": 3])).candidates(for: "")
+        #expect(rows.first?.key == "ff hn")
+        #expect(rows.first?.title == "Firefox · Hacker News")
     }
 
     /// Checks that a phrase that no longer resolves isn't offered.

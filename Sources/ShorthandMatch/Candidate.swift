@@ -43,4 +43,17 @@ public struct Candidate: Sendable, Hashable, Identifiable {
 
     /// How many times the phrase has run, for a row offered because of it; `nil` for the others.
     public let uses: Int?
+
+    /// Where the row goes, so two rows that open the same page or folder count as one.
+    ///
+    /// It's the URL or path the row opens, or the command it runs, in lowercase; `nil` when it runs nothing.
+    var place: String? {
+        guard case let .perform(action) = outcome else { return nil }
+        switch action {
+        case let .open(url, _):
+            return (url.isFileURL ? url.standardizedFileURL.path : url.absoluteString).lowercased()
+        case let .run(command):
+            return command.lowercased()
+        }
+    }
 }

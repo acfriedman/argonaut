@@ -75,11 +75,16 @@ public struct Matcher: Sendable {
         let rows = matches(for: text)
         var seenIDs: Set<String> = []
         var seenPhrases: Set<String> = []
+        var seenPlaces: Set<String> = []
         let continuing = predictions(usage.continuations(of: text))
         let elsewhere = predictions(usage.phrases(containing: text))
         let ordered = rows.pinned + continuing + rows.strong + elsewhere + rows.weak
         let merged = ordered.filter { row in
             guard seenIDs.insert(row.id).inserted else { return false }
+            // A row that goes where a row above it goes is noise, whichever app opens it.
+            if let place = row.place, !seenPlaces.insert(place).inserted {
+                return false
+            }
             guard let phrase = row.phrase?.lowercased() else { return true }
             return seenPhrases.insert(phrase).inserted
         }
@@ -309,12 +314,15 @@ extension Matcher {
     ///   - resolution: What the phrase resolves to.
     ///   - completion: The text Tab completes to.
     ///   - uses: How many times the phrase has run, for a row offered because of it.
-    /// - Returns: The row, keyed by the whole phrase with its keys in lowercase.
+    /// - Returns: The row, keyed by the phrase as it runs: its keys in lowercase, and its query unless the
+    ///   phrase left it out.
     private func row(id: String, words: [String], resolution: Resolution, completion: String, uses: Int?) -> Candidate {
         let typedVerb = words[0].lowercased() == resolution.verb.key
         let keyCount = typedVerb && resolution.target != nil ? 2 : 1
-        let query = words.dropFirst(keyCount).joined(separator: " ")
-        let phrase = (words.prefix(keyCount).map { $0.lowercased() } + words.dropFirst(keyCount)).joined(separator: " ")
+        // A query the phrase left out isn't part of what runs, so the row and the tally drop it too.
+        let queryWords = resolution.note == nil ? Array(words.dropFirst(keyCount)) : []
+        let query = queryWords.joined(separator: " ")
+        let phrase = (words.prefix(keyCount).map { $0.lowercased() } + queryWords).joined(separator: " ")
         // A typed verb leads the title, so `ff gh` and `gh` don't read alike; a default verb stays unnamed.
         let names = typedVerb ? [resolution.verb.title, resolution.target?.title].compactMap(\.self)
             : [resolution.target?.title ?? resolution.verb.title]

@@ -212,6 +212,10 @@ matches come phrases with a word that starts with each typed word, in order, so 
 SwiftLucid` and `term` finds `app Terminal`. Rows that only have the typed letters scattered through them
 come after those.
 
+Of rows that go to the same page, folder, or command, only the highest is listed, whichever app opens it,
+so `gh SwiftLucid` doesn't sit under `ff gh SwiftLucid`. A query a phrase left out, such as one typed after
+a verb that doesn't search, isn't counted, so a misfire is never offered back.
+
 A word matches keys and titles, best first: an exact key, then a key prefix, then a prefix of a word in
 the title (`eco` finds The Economist), then the word's letters in order anywhere in a key or title. Use
 outranks how well a word matched, after an exact key; ties keep file order, so the file's author sets it.
