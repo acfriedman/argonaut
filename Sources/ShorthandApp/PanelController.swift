@@ -100,6 +100,10 @@ final class PanelController: NSObject, NSWindowDelegate {
             model.editSource()
             return true
         }
+        if key == "s" {
+            model.startNaming()
+            return true
+        }
         guard let action = editing[key] else { return false }
         return NSApp.sendAction(action, to: nil, from: panel)
     }

@@ -20,7 +20,10 @@ struct FolderTests {
 
     /// A `repo` verb whose query goes into `~/src`.
     private let resolver = Resolver(
-        vocabulary: Fixture.read("[verbs.repo]\ntitle = \"Repositories\"\nopen = \"~/src\"\nquery = \"~/src/{q}\"\n"),
+        vocabulary: Fixture.read(
+            "[verbs.repo]\ntitle = \"Repositories\"\nopen = \"~/src\"\nquery = \"~/src/{q}\"\n"
+                + "[aliases]\nly = \"repo lyceum\"\n"
+        ),
         home: "/Users/me",
         folders: FakeFolders(tree: [
             "/Users/me/src": [
@@ -102,16 +105,23 @@ struct FolderTests {
         #expect(prompt.text == "repo lyceum README.md")
     }
 
-    /// A matcher for that verb, listing three rows as the panel does.
-    private var matcher: Matcher {
-        Matcher(resolver: resolver, limit: 3)
-    }
-
     /// Checks that a file you've opened outranks the folders beside it, which otherwise come first.
     @Test func useOutranksFoldersFirst() {
         let usage = Usage(counts: ["repo lyceum README.md": 2])
         let rows = Matcher(resolver: resolver, usage: usage).candidates(for: "repo lyceum ")
         #expect(rows.map(\.key) == ["repo lyceum", "repo lyceum README.md", "repo lyceum scripts"])
+    }
+
+    /// Checks that an alias for a folder lists what's inside it, keyed by the alias.
+    @Test func aliasesListWhatsInside() {
+        let rows = matcher.candidates(for: "ly ")
+        #expect(rows.map(\.key) == ["ly", "ly scripts", "ly README.md"])
+        #expect(rows.first?.title == "Repositories · lyceum")
+    }
+
+    /// A matcher for that verb, listing three rows as the panel does.
+    private var matcher: Matcher {
+        Matcher(resolver: resolver, limit: 3)
     }
 
     /// Checks that the folders you've opened most come first.

@@ -21,11 +21,14 @@ extension Matcher {
     /// typing goes through folders the way a shell completes `cd`.
     ///
     /// - Parameters:
-    ///   - words: The phrase's words.
+    ///   - typed: The phrase's words as typed, which may start with an alias.
     ///   - endsInSpace: Whether the last word is done.
     /// - Returns: A row for each item whose name starts with the word being typed, most used first, then
     ///   folders before files, each in Finder's order; none when the phrase isn't going through folders.
-    func folderRows(_ words: [String], endsInSpace: Bool) -> [Candidate] {
+    func folderRows(_ typed: [String], endsInSpace: Bool) -> [Candidate] {
+        let alias = typed.first.flatMap { vocabulary.alias($0.lowercased()) }
+        let aliasWords = alias.map { $0.phrase.split(whereSeparator: \.isWhitespace).map(String.init) } ?? []
+        let words = alias == nil ? typed : aliasWords + typed.dropFirst()
         guard let keyed = keyed(words), let base = resolver.folder(for: keyed.verb, target: keyed.target) else {
             return []
         }
@@ -46,7 +49,9 @@ extension Matcher {
             .enumerated()
             .map { order, item in
                 let walked = steps.map(\.name) + [item.name]
-                let phrase = (keys + walked).joined(separator: " ")
+                // A phrase that started with an alias keeps it, as `rl scripts` for `repo lyceum scripts`.
+                let written = alias.map { [$0.key] + (keys + walked).dropFirst(aliasWords.count) } ?? keys + walked
+                let phrase = written.joined(separator: " ")
                 let path = folder + "/" + item.name
                 let row = Candidate(
                     id: "folder:\(path)",
@@ -60,7 +65,7 @@ extension Matcher {
                     phrase: phrase,
                     uses: nil
                 )
-                return (uses: usage.count(startingWith: keys + walked), order: order, row: row)
+                return (uses: usage.count(startingWith: written), order: order, row: row)
             }
         return rows.sorted { ($1.uses, $0.order) < ($0.uses, $1.order) }.map(\.row)
     }

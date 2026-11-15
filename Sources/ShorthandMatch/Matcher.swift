@@ -129,6 +129,14 @@ public struct Matcher: Sendable {
             ))
         }
         if !word.isEmpty {
+            for (order, alias) in vocabulary.aliases.enumerated() {
+                let row = candidate(for: alias)
+                guard let rank = rank(word, key: alias.key, title: row.title) else { continue }
+                let order = vocabulary.verbs.count + order
+                ranked.append(Ranked(rank: rank, uses: uses(alias.key), group: 0, order: order, candidate: row))
+            }
+        }
+        if !word.isEmpty {
             var order = 0
             for collection in vocabulary.collections {
                 guard let verb = vocabulary.defaultVerb(for: collection.name) else { continue }
@@ -320,7 +328,15 @@ extension Matcher {
     ///   - uses: How many times the phrase has run, for a row offered because of it.
     /// - Returns: The row, keyed by the phrase as it runs: its keys in lowercase, and its query unless the
     ///   phrase left it out.
-    private func row(id: String, words: [String], resolution: Resolution, completion: String, uses: Int?) -> Candidate {
+    func row(
+        id: String,
+        words typed: [String],
+        resolution: Resolution,
+        completion: String,
+        uses: Int?
+    ) -> Candidate {
+        let aliasWords = resolution.alias.map { $0.phrase.split(whereSeparator: \.isWhitespace).map(String.init) }
+        let words = aliasWords.map { $0 + typed.dropFirst() } ?? typed
         let typedVerb = words[0].lowercased() == resolution.verb.key
         let keyCount = typedVerb && resolution.target != nil ? 2 : 1
         // A query the phrase left out isn't part of what runs, so the row and the tally drop it too; one that
@@ -328,7 +344,10 @@ extension Matcher {
         let walked = resolution.steps.map(\.name)
         let queryWords = resolution.note != nil ? [] : walked.isEmpty ? Array(words.dropFirst(keyCount)) : walked
         let query = walked.isEmpty ? [queryWords.joined(separator: " ")].filter { !$0.isEmpty } : walked
-        let phrase = (words.prefix(keyCount).map { $0.lowercased() } + queryWords).joined(separator: " ")
+        let written = words.prefix(keyCount).map { $0.lowercased() } + queryWords
+        // A phrase that started with an alias keeps it, so the row reads and counts as what was typed.
+        let phrase = (resolution.alias.map { [$0.key] + written.dropFirst(aliasWords?.count ?? 0) } ?? written)
+            .joined(separator: " ")
         // Tab on a phrase that went through folders writes out the names it reached, ready for the next level.
         let completion = resolution.steps.last.map { phrase + ($0.isFolder ? " " : "") } ?? completion
         // A typed verb leads the title, so `ff gh` and `gh` don't read alike; a default verb stays unnamed.
@@ -346,52 +365,5 @@ extension Matcher {
             phrase: phrase,
             uses: uses
         )
-    }
-
-    /// How well a word matches a key and title, so exact keys always come first.
-    ///
-    /// - Parameters:
-    ///   - word: The word typed.
-    ///   - key: The key.
-    ///   - title: The title.
-    /// - Returns: 0 for the exact key, 1 for a prefix of the key, 2 for a prefix of a word in the title,
-    ///   3 for the word's letters in order anywhere in the key or title, 4 for an empty word, or `nil`
-    ///   for no match.
-    private func rank(_ word: String, key: String, title: String) -> Int? {
-        let word = word.lowercased()
-        let title = title.lowercased()
-        if word.isEmpty {
-            return 4
-        }
-        if key == word {
-            return 0
-        }
-        if key.hasPrefix(word) {
-            return 1
-        }
-        if title.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).contains(where: { $0.hasPrefix(word) }) {
-            return 2
-        }
-        if isSubsequence(word, of: key) || isSubsequence(word, of: title) {
-            return 3
-        }
-        return nil
-    }
-
-    /// Whether every character of a word appears in a text, in order.
-    ///
-    /// - Parameters:
-    ///   - word: The word.
-    ///   - text: The text.
-    /// - Returns: `true` when they do.
-    private func isSubsequence(_ word: String, of text: String) -> Bool {
-        var remaining = word[...]
-        for character in text where character == remaining.first {
-            remaining = remaining.dropFirst()
-            if remaining.isEmpty {
-                return true
-            }
-        }
-        return remaining.isEmpty
     }
 }

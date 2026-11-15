@@ -31,6 +31,15 @@ final class PanelModel {
     /// Goes up each time the panel opens, so the phrase field takes the keyboard again.
     private(set) var focusRequest = 0
 
+    /// The row being given a shortcut, by its ID, or `nil` when none is.
+    private(set) var naming: Candidate.ID?
+
+    /// The shortcut typed so far for the row being named.
+    private(set) var shortcutDraft = ""
+
+    /// Why the typed shortcut can't be saved, until the draft changes.
+    private(set) var shortcutProblem: String?
+
     /// The phrases file and its vocabulary.
     let library: Library
 
@@ -54,6 +63,54 @@ final class PanelModel {
     /// Readies the panel to open: empty, matching the current vocabulary, with the field focused.
     func prepare() {
         prompt = Prompt(matcher: library.matcher)
+        naming = nil
+        focusRequest += 1
+    }
+
+    /// Starts giving a row a shortcut, as a click on its keys or ⌘S does.
+    ///
+    /// - Parameter index: The row's index, or `nil` for the highlighted row.
+    func startNaming(_ index: Int? = nil) {
+        if let index {
+            prompt.select(index)
+        }
+        guard let row = prompt.selected, row.phrase != nil else {
+            NSSound.beep()
+            return
+        }
+        naming = row.id
+        shortcutDraft = ""
+        shortcutProblem = nil
+    }
+
+    /// Takes the shortcut field's new text, clearing a problem with the old one.
+    ///
+    /// - Parameter text: The text.
+    func typeShortcut(_ text: String) {
+        shortcutDraft = text
+        shortcutProblem = nil
+    }
+
+    /// Saves the typed shortcut for the row being named, as an alias in the phrases file.
+    func saveShortcut() {
+        guard let row = prompt.candidates.first(where: { $0.id == naming }), let phrase = row.phrase else { return }
+        let key = shortcutDraft.trimmingCharacters(in: .whitespaces).lowercased()
+        if let problem = library.vocabulary.aliasProblem(key) {
+            shortcutProblem = problem
+            return
+        }
+        do {
+            try library.addAlias(key, for: phrase)
+            naming = nil
+            focusRequest += 1
+        } catch {
+            shortcutProblem = "Couldn't save the shortcut: \(error.localizedDescription)"
+        }
+    }
+
+    /// Stops naming without saving, and gives the keyboard back to the phrase field.
+    func cancelNaming() {
+        naming = nil
         focusRequest += 1
     }
 

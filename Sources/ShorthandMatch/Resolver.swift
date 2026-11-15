@@ -45,6 +45,9 @@ public struct Resolution: Sendable, Hashable {
     /// The folders and file the query went through, one per word, for a verb whose query is a folder path.
     public let steps: [FolderItem]
 
+    /// The alias the phrase started with, or `nil` when it started with a verb or target.
+    public let alias: Alias?
+
     /// Makes a resolution.
     ///
     /// - Parameters:
@@ -53,12 +56,14 @@ public struct Resolution: Sendable, Hashable {
     ///   - target: The target it runs on.
     ///   - remark: Something the panel should say about it.
     ///   - steps: The folders and file the query went through.
-    init(action: Action, verb: Verb, target: Target?, remark: String?, steps: [FolderItem] = []) {
+    ///   - alias: The alias the phrase started with.
+    init(action: Action, verb: Verb, target: Target?, remark: String?, steps: [FolderItem] = [], alias: Alias? = nil) {
         self.action = action
         self.verb = verb
         self.target = target
         note = remark
         self.steps = steps
+        self.alias = alias
     }
 }
 
@@ -98,6 +103,28 @@ public struct Resolver: Sendable {
     ///
     /// A first word that is no verb but a target in a collection with a default verb runs that verb.
     public func resolve(_ phrase: String) -> Result<Resolution, Unresolved> {
+        let words = phrase.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard let first = words.first, let alias = vocabulary.alias(first.lowercased()) else {
+            return resolveExpanded(phrase)
+        }
+        // An alias expands once, so one that starts with another alias, or itself, can't loop.
+        return resolveExpanded(([alias.phrase] + words.dropFirst()).joined(separator: " ")).map { resolution in
+            Resolution(
+                action: resolution.action,
+                verb: resolution.verb,
+                target: resolution.target,
+                remark: resolution.note,
+                steps: resolution.steps,
+                alias: alias
+            )
+        }
+    }
+
+    /// Resolves a phrase whose aliases, if it had any, are expanded.
+    ///
+    /// - Parameter phrase: The phrase.
+    /// - Returns: What the phrase does, or why it does nothing.
+    private func resolveExpanded(_ phrase: String) -> Result<Resolution, Unresolved> {
         let words = phrase.split(whereSeparator: \.isWhitespace).map(String.init)
         guard let first = words.first else {
             return .failure(Unresolved(reason: "Type a phrase."))

@@ -120,13 +120,6 @@ final class Library {
         self.watcher = watcher
     }
 
-    /// Reads the file again, keeping the last vocabulary that parsed when this one doesn't.
-    func reload() {
-        let loaded = Vocabulary.load(file)
-        vocabulary = loaded.isParsed || vocabulary.verbs.isEmpty ? loaded : vocabulary.withProblems(loaded.problems)
-        onReload()
-    }
-
     /// Opens a file in its editor, or the default text editor when nothing claims `.toml`.
     ///
     /// - Parameter location: The file, or `nil` for the phrases file.
@@ -145,6 +138,32 @@ final class Library {
     /// - Parameter failure: Why it failed, or `nil` when it worked.
     func report(_ failure: String?) {
         launchFailure = failure
+    }
+
+    /// Adds an alias to the phrases file and reloads it, writing through a link from a dotfiles repo to the
+    /// file it points at.
+    ///
+    /// - Parameters:
+    ///   - key: The alias's key, already checked.
+    ///   - phrase: The phrase it stands for; one that starts with an alias is written out in full.
+    /// - Throws: An error when the file can't be read or written.
+    func addAlias(_ key: String, for phrase: String) throws {
+        var words = phrase.split(whereSeparator: \.isWhitespace).map(String.init)
+        if let first = words.first, let alias = vocabulary.alias(first.lowercased()) {
+            words = alias.phrase.split(whereSeparator: \.isWhitespace).map(String.init) + words.dropFirst()
+        }
+        let target = file.resolvingSymlinksInPath()
+        let source = try String(contentsOf: target, encoding: .utf8)
+        let updated = Vocabulary.addingAlias(key, for: words.joined(separator: " "), to: source)
+        try updated.write(to: target, atomically: true, encoding: .utf8)
+        reload()
+    }
+
+    /// Reads the file again, keeping the last vocabulary that parsed when this one doesn't.
+    func reload() {
+        let loaded = Vocabulary.load(file)
+        vocabulary = loaded.isParsed || vocabulary.verbs.isEmpty ? loaded : vocabulary.withProblems(loaded.problems)
+        onReload()
     }
 
     /// Counts a run of a phrase and saves the tally, so the panel leads with it next time.

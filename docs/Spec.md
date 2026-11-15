@@ -51,7 +51,7 @@ A target typed on its own (`te`) runs its collection's default verb, if it has o
 
 The personal file is `~/.config/shorthand/shorthand.toml`, where a dotfiles repo can link it into place;
 Settings can point elsewhere, and `$SHORTHAND_CONFIG` overrides both. The app writes a starter file there on
-first launch. The top-level `include` and `verbs` keys are reserved; every other top-level table is a
+first launch. The top-level `include`, `verbs`, and `aliases` keys are reserved; every other top-level table is a
 collection of targets.
 
 It is [TOML](https://toml.io), read by Shorthand's own reader so every key knows its line and column. It
@@ -169,6 +169,25 @@ through folders is counted with the names it went through, so `repo lyc` and `re
 In the panel, such a phrase lists what's inside the folder it has reached, filtered by the word being typed,
 most used first and then folders before files, and Tab completes the highlighted name, with a space after a folder.
 
+### Aliases
+
+An alias is a short key for a whole phrase, under `[aliases]`:
+
+```toml
+[aliases]
+lyceum = "repo lyceum"
+spkg   = "repo Shorthand Package.swift"
+```
+
+Typed as a phrase's first word, an alias expands to its phrase, and any words after it follow, so `lyceum
+scripts` runs `repo lyceum scripts`. It expands once, so one that starts with an alias doesn't loop. Its
+row is named like its phrase and keyed by the alias, and the tally counts it by the alias. An alias can't
+take the key of a verb, a target a default verb runs, or another alias.
+
+In the panel, a click on a row's keys, or ⌘S, turns them into a field for the row's shortcut; Return writes
+it under `[aliases]` in the phrases file, adding the table at the end when there is none and leaving every
+other line as it was, and Escape cancels. A phrase that starts with an alias is written out in full.
+
 ### Includes and trust
 
 Not built yet: until milestone 3, `include` is reported as an error and ignored.
@@ -239,6 +258,7 @@ outranks how well a word matched, after an exact key; ties keep file order, so t
 | ↑ ↓ | moves the highlight |
 | Esc | clears the text, then closes the panel |
 | ⌘E | opens the file that defines the highlighted row |
+| ⌘S | gives the highlighted row a shortcut, as a click on its keys does |
 
 The panel closes after running a phrase, on Esc, or when it loses focus, and opens empty, in the middle of
 the screen the pointer is on; its top edge stays put as rows come and go. It is created once and shown

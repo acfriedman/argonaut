@@ -78,9 +78,14 @@ struct PanelView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(Array(candidates.enumerated()), id: \.element.id) { index, candidate in
-                        CandidateRow(candidate: candidate, isSelected: index == model.prompt.selection)
-                            .id(candidate.id)
-                            .onTapGesture { model.run(at: index) }
+                        CandidateRow(
+                            candidate: candidate,
+                            isSelected: index == model.prompt.selection,
+                            model: model,
+                            index: index
+                        )
+                        .id(candidate.id)
+                        .onTapGesture { model.run(at: index) }
                     }
                 }
                 .padding(6)
@@ -115,22 +120,34 @@ struct CandidateRow: View {
     /// Whether it's highlighted.
     let isSelected: Bool
 
+    /// The panel's state, which a shortcut is named through.
+    let model: PanelModel
+
+    /// The row's index in the list.
+    let index: Int
+
+    /// Whether the shortcut field has the keyboard.
+    @FocusState private var isShortcutFocused: Bool
+
     var body: some View {
         // The title leads and the keys trail, like a menu's shortcuts, so a long phrase never moves a title.
         HStack(spacing: 12) {
-            Text(candidate.outcome == .unavailable ? prose(candidate.title) : AttributedString(candidate.title))
-                .font(.body.weight(.medium))
-                .lineLimit(1)
+            if isNaming, let problem = model.shortcutProblem {
+                Text(prose(problem))
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.red)
+                    .lineLimit(1)
+            } else {
+                Text(candidate.outcome == .unavailable ? prose(candidate.title) : AttributedString(candidate.title))
+                    .font(.body.weight(.medium))
+                    .lineLimit(1)
+            }
             Spacer(minLength: 12)
-            Text(candidate.key)
-                .font(.system(.callout, design: .monospaced).weight(.medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.head)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.08)))
-                .layoutPriority(-1)
+            if isNaming {
+                shortcutField
+            } else {
+                keys
+            }
         }
         .padding(.horizontal, 12)
         .frame(height: PanelView.rowHeight)
@@ -140,6 +157,47 @@ struct CandidateRow: View {
         )
         .opacity(candidate.outcome == .unavailable ? 0.6 : 1)
         .contentShape(Rectangle())
+    }
+
+    /// Whether this row is being given a shortcut.
+    private var isNaming: Bool {
+        model.naming == candidate.id
+    }
+
+    /// The field a shortcut is typed into: Return saves it to the phrases file, Escape cancels.
+    private var shortcutField: some View {
+        TextField(
+            "shortcut",
+            text: Binding(get: { model.shortcutDraft }, set: { model.typeShortcut($0) })
+        )
+        .textFieldStyle(.plain)
+        .font(.system(.callout, design: .monospaced).weight(.medium))
+        .multilineTextAlignment(.trailing)
+        .frame(width: 140)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor))
+        .focused($isShortcutFocused)
+        .onSubmit { model.saveShortcut() }
+        .onExitCommand { model.cancelNaming() }
+        .onAppear {
+            DispatchQueue.main.async { isShortcutFocused = true }
+        }
+    }
+
+    /// The phrase that runs the row; a click on it starts giving the row a shortcut, as in Spotlight.
+    private var keys: some View {
+        Text(candidate.key)
+            .font(.system(.callout, design: .monospaced).weight(.medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.head)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.08)))
+            .layoutPriority(-1)
+            .onTapGesture { model.startNaming(index) }
+            .help("Click to give this a shortcut")
     }
 }
 
