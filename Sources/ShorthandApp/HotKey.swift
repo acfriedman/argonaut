@@ -6,6 +6,9 @@ enum HotKeyChoice: String, CaseIterable, Identifiable {
     /// ⌥Space, the default.
     case optionSpace
 
+    /// ⌘Space, Spotlight's shortcut, for people who turn Spotlight's off.
+    case commandSpace
+
     /// ⌃⌥Space.
     case controlOptionSpace
 
@@ -32,6 +35,7 @@ enum HotKeyChoice: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .optionSpace: "⌥Space"
+        case .commandSpace: "⌘Space"
         case .controlOptionSpace: "⌃⌥Space"
         case .shiftCommandSpace: "⇧⌘Space"
         case .hyperSpace: "⌃⌥⇧⌘Space"
@@ -42,6 +46,7 @@ enum HotKeyChoice: String, CaseIterable, Identifiable {
     var modifiers: UInt32 {
         switch self {
         case .optionSpace: UInt32(optionKey)
+        case .commandSpace: UInt32(cmdKey)
         case .controlOptionSpace: UInt32(controlKey | optionKey)
         case .shiftCommandSpace: UInt32(shiftKey | cmdKey)
         case .hyperSpace: UInt32(controlKey | optionKey | shiftKey | cmdKey)

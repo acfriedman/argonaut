@@ -30,6 +30,15 @@ struct SettingsView: View {
                         Text(choice.label).tag(choice)
                     }
                 }
+                if model.hotKey == .commandSpace {
+                    // macOS gives a system shortcut its keys without telling the app that registered them too.
+                    Text(
+                        "Spotlight keeps ⌘Space unless you turn off Show Spotlight search in System Settings → "
+                            + "Keyboard → Keyboard Shortcuts → Spotlight."
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                }
                 if let problem = model.hotKeyProblem {
                     Text(problem)
                         .foregroundStyle(.red)
