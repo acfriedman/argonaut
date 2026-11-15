@@ -194,12 +194,12 @@ a file someone else edits. Pulling a team repo can't make your machine run anyth
 
 ## The panel
 
-One text field over a list of three rows. Each row is one line: a title on the leading side, and the
-phrase that runs it on the trailing side, like a menu's shortcuts, so a long phrase never moves a title. A
-phrase's title names the verb when it was typed, then the target and query, as in `Firefox · GitHub ·
-gloss`; a target typed on its own, which runs its default verb, is just `GitHub`.
-Counts, URLs, and notes stay out of the row. A banner under the list shows errors in the files; warnings
-stay in the menu and `shorthand check`.
+One text field over a list of four rows: the phrase as typed when there is one, and at least three more.
+Each row is one line: a title on the leading side, and the phrase that runs it on the trailing side, like
+a menu's shortcuts, so a long phrase never moves a title. A phrase's title names the verb when it was
+typed, then the target and query, as in `Firefox · GitHub · gloss`; a target typed on its own, which runs
+its default verb, is just `GitHub`. Counts, URLs, and notes stay out of the row. A banner under the list
+shows errors in the files; warnings stay in the menu and `shorthand check`.
 
 The rows follow the part of the phrase being typed:
 
@@ -212,7 +212,7 @@ The rows follow the part of the phrase being typed:
 The app tallies each phrase that runs from the panel, kept on this Mac in
 `~/Library/Application Support/Shorthand/usage.json` (or `$SHORTHAND_USAGE`) and never in the phrases
 file. The rows lead with the phrases that continue what's typed, most used first:
-opened fresh, the three phrases run most; after `ff `, what ran most after `ff`; after `ff gh `, the repos
+opened fresh, the four phrases run most; after `ff `, what ran most after `ff`; after `ff gh `, the repos
 opened most with it. The rows from the vocabulary follow, also ordered by how often they led to a run.
 
 Two rows always stay first, so the same keystrokes always do the same thing: a key typed exactly, and the

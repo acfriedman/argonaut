@@ -11,7 +11,7 @@ struct PanelView: View {
     static let rowHeight: CGFloat = 40
 
     /// How many rows the list shows.
-    static let visibleRows = 3
+    static let visibleRows = 4
 
     /// The panel's height with the field and a full list, which it is centered on.
     static var fullHeight: CGFloat {
