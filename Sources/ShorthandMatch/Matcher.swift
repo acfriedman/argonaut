@@ -279,7 +279,7 @@ extension Matcher {
         }
     }
 
-    /// The row for a phrase that resolves, named by its target, or its verb when it has none, and its query.
+    /// The row for a phrase that resolves, named by the verb when it was typed, the target, and the query.
     ///
     /// - Parameters:
     ///   - id: What tells the row apart from the others.
@@ -293,11 +293,13 @@ extension Matcher {
         let keyCount = typedVerb && resolution.target != nil ? 2 : 1
         let query = words.dropFirst(keyCount).joined(separator: " ")
         let phrase = (words.prefix(keyCount).map { $0.lowercased() } + words.dropFirst(keyCount)).joined(separator: " ")
-        let name = resolution.target?.title ?? resolution.verb.title
+        // A typed verb leads the title, so `ff gh` and `gh` don't read alike; a default verb stays unnamed.
+        let names = typedVerb ? [resolution.verb.title, resolution.target?.title].compactMap(\.self)
+            : [resolution.target?.title ?? resolution.verb.title]
         return Candidate(
             id: id,
             key: phrase,
-            title: query.isEmpty ? name : "\(name) · \(query)",
+            title: (names + (query.isEmpty ? [] : [query])).joined(separator: " · "),
             detail: resolution.action.summary,
             note: resolution.note,
             outcome: .perform(resolution.action),

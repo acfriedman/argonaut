@@ -184,7 +184,8 @@ a file someone else edits. Pulling a team repo can't make your machine run anyth
 
 One text field over a list of three rows. Each row is one line: a title on the leading side, and the
 phrase that runs it on the trailing side, like a menu's shortcuts, so a long phrase never moves a title. A
-phrase's title is its target and query, as in `GitHub · gloss`, or its verb's when it has no target.
+phrase's title names the verb when it was typed, then the target and query, as in `Firefox · GitHub ·
+gloss`; a target typed on its own, which runs its default verb, is just `GitHub`.
 Counts, URLs, and notes stay out of the row. A banner under the list shows errors in the files; warnings
 stay in the menu and `shorthand check`.
 

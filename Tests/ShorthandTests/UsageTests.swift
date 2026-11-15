@@ -35,6 +35,13 @@ struct UsageTests {
         #expect(matcher.candidates(for: "ff ").map(\.key) == ["ff te", "ff te china", "ff hn"])
     }
 
+    /// Checks that a typed verb leads a phrase's title and a default verb goes unnamed.
+    @Test func namesTypedVerbsOnly() {
+        let rows = Matcher(resolver: Fixture.resolver, usage: Usage(counts: ["ff te china": 2, "te": 1]))
+            .candidates(for: "")
+        #expect(rows.prefix(2).map(\.title) == ["Firefox · The Economist · china", "The Economist"])
+    }
+
     /// Checks that after a verb and target, the queries run with them come after the phrase as typed.
     @Test func predictsQueries() {
         let rows = matcher.candidates(for: "ff te ")
