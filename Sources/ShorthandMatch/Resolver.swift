@@ -36,6 +36,25 @@ public struct Resolution: Sendable, Hashable {
 
     /// Something the panel should say about it, such as a query that was left out.
     public let note: String?
+
+    /// The folders and file the query went through, one per word, for a verb whose query is a folder path.
+    public let steps: [FolderItem]
+
+    /// Makes a resolution.
+    ///
+    /// - Parameters:
+    ///   - action: What running it does.
+    ///   - verb: The verb it runs.
+    ///   - target: The target it runs on.
+    ///   - remark: Something the panel should say about it.
+    ///   - steps: The folders and file the query went through.
+    init(action: Action, verb: Verb, target: Target?, remark: String?, steps: [FolderItem] = []) {
+        self.action = action
+        self.verb = verb
+        self.target = target
+        note = remark
+        self.steps = steps
+    }
 }
 
 /// Why a phrase didn't resolve, said as a sentence for the panel or the terminal.
@@ -52,14 +71,19 @@ public struct Resolver: Sendable {
     /// The home folder, which a path starting with `~` starts from.
     public let home: String
 
+    /// What folders hold, which a query that is a folder path goes through.
+    public let folders: any Folders
+
     /// Makes a resolver for a vocabulary.
     ///
     /// - Parameters:
     ///   - vocabulary: The verbs and targets phrases resolve against.
     ///   - home: The home folder, which a path starting with `~` starts from.
-    public init(vocabulary: Vocabulary, home: String = NSHomeDirectory()) {
+    ///   - folders: What folders hold, the disk unless a test stands in for it.
+    public init(vocabulary: Vocabulary, home: String = NSHomeDirectory(), folders: any Folders = DiskFolders()) {
         self.vocabulary = vocabulary
         self.home = home
+        self.folders = folders
     }
 
     /// Resolves a whole phrase: a verb, then a target if the verb takes one, then the query.
@@ -120,12 +144,20 @@ public struct Resolver: Sendable {
             guard let expansion = run.expand(fields: fields, query: query, home: home, asShell: true) else {
                 return .failure(missing(run, verb: verb, target: target))
             }
-            return .success(Resolution(action: .run(expansion.text), verb: verb, target: target, note: nil))
+            return .success(Resolution(action: .run(expansion.text), verb: verb, target: target, remark: nil))
         }
         var note: String?
         if let query, !query.isEmpty {
             if let template = verb.query {
                 let absent = template.missingFields(in: fields)
+                if absent.isEmpty, let base = folder(for: verb, target: target) {
+                    let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+                    return walk(words, from: base).map { steps in
+                        let path = ([base] + steps.map(\.name)).joined(separator: "/")
+                        let action = Action.open(URL(fileURLWithPath: path), app: verb.app)
+                        return Resolution(action: action, verb: verb, target: target, remark: nil, steps: steps)
+                    }
+                }
                 if absent.isEmpty {
                     return open(template, verb: verb, target: target, query: query, remark: nil)
                 }
@@ -170,7 +202,7 @@ public struct Resolver: Sendable {
         case .path, .shell:
             url = URL(fileURLWithPath: expansion.text)
         }
-        return .success(Resolution(action: .open(url, app: verb.app), verb: verb, target: target, note: remark))
+        return .success(Resolution(action: .open(url, app: verb.app), verb: verb, target: target, remark: remark))
     }
 
     /// Says which field a template needs that the target lacks.
@@ -183,6 +215,57 @@ public struct Resolver: Sendable {
     private func missing(_ template: Template, verb: Verb, target: Target?) -> Unresolved {
         let field = template.missingFields(in: target?.fields ?? [:]).first ?? "a field"
         return Unresolved(reason: "`\(target?.key ?? verb.key)` has no `\(field)`, which `\(verb.key)` needs.")
+    }
+
+    /// The folder a verb's query goes into, one word per level, when its `query` is a path ending in `/{q}`.
+    ///
+    /// - Parameters:
+    ///   - verb: The verb.
+    ///   - target: Its target, whose fields the path may use.
+    /// - Returns: The folder's path, or `nil` when the verb's query isn't a folder path.
+    public func folder(for verb: Verb, target: Target?) -> String? {
+        guard verb.run == nil, let template = verb.query, template.parts.last == .query,
+              let expansion = template.expand(fields: target?.fields ?? [:], query: "", home: home, asShell: false),
+              expansion.placement == .path, expansion.text.hasSuffix("/") else { return nil }
+        return String(expansion.text.dropLast())
+    }
+
+    /// Goes down from a folder one level per word, each word picking the item named it, or else the first
+    /// item whose name starts with it, ignoring case; several words can name an item with spaces in it.
+    ///
+    /// - Parameters:
+    ///   - words: The words, one per level.
+    ///   - base: The folder to start from.
+    /// - Returns: The item each word picked, or why a word picks nothing.
+    public func walk(_ words: [String], from base: String) -> Result<[FolderItem], Unresolved> {
+        var path = base
+        var steps: [FolderItem] = []
+        var index = 0
+        while index < words.count {
+            if let last = steps.last, !last.isFolder {
+                return .failure(Unresolved(reason: "`\(last.name)` is a file, so nothing is inside it."))
+            }
+            let items = folders.items(in: path)
+            // The longest run of words that names an item exactly wins, so a name with spaces, such as
+            // `Application Support`, takes all its words; otherwise one word picks by the start of a name.
+            let exact = stride(from: words.count - index, through: 1, by: -1).lazy.compactMap { length in
+                let name = words[index ..< index + length].joined(separator: " ").lowercased()
+                return items.first { $0.name.lowercased() == name }.map { (item: $0, length: length) }
+            }.first
+            let wanted = words[index].lowercased()
+            guard let pick = exact ?? items.first(where: { $0.name.lowercased().hasPrefix(wanted) }).map({ (
+                item: $0,
+                length: 1
+            ) })
+            else {
+                let folder = (path as NSString).lastPathComponent
+                return .failure(Unresolved(reason: "`\(folder)` has nothing named `\(words[index])`."))
+            }
+            steps.append(pick.item)
+            path += "/" + pick.item.name
+            index += pick.length
+        }
+        return .success(steps)
     }
 
     /// Whether a verb can't run without a query: it only searches, or its command uses `{q}`.

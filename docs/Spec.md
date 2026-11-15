@@ -157,6 +157,18 @@ query keeps its case.
 A key that is both a verb and a default verb's target resolves as the verb, and `shorthand check` warns
 about it.
 
+### Going through folders
+
+When a verb's `query` is a folder path ending in `/{q}`, such as `~/Repositories/{q}`, each word of the
+query goes one level deeper: `repo lyceum scripts` opens `~/Repositories/lyceum/scripts`. A word picks the
+item named it, ignoring case, or else the first item, in Finder's order, whose name starts with it, so
+`repo lyc scr` opens the same folder. Several words can name an item with spaces in it, as `my notes` names
+`My Notes`. A word that picks nothing, or one after a file, makes the phrase unresolved. A phrase that went
+through folders is counted with the names it went through, so `repo lyc` and `repo lyceum` are one phrase.
+
+In the panel, such a phrase lists what's inside the folder it has reached, filtered by the word being typed
+and most used first, and Tab completes the highlighted name, with a space after a folder.
+
 ### Includes and trust
 
 Not built yet: until milestone 3, `include` is reported as an error and ignored.

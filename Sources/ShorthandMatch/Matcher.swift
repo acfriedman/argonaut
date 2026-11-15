@@ -109,7 +109,7 @@ public struct Matcher: Sendable {
            let collection = verb.takes.flatMap(vocabulary.collection) {
             return targets(in: collection, for: verb, matching: words.count == 2 ? words[1] : "")
         }
-        return Matches(pinned: [phrase(text, words: words)])
+        return Matches(pinned: [phrase(text, words: words)], strong: folderRows(words, endsInSpace: endsInSpace))
     }
 
     /// Rows for the first word: verbs, and targets that run their collection's default verb.
@@ -319,17 +319,21 @@ extension Matcher {
     private func row(id: String, words: [String], resolution: Resolution, completion: String, uses: Int?) -> Candidate {
         let typedVerb = words[0].lowercased() == resolution.verb.key
         let keyCount = typedVerb && resolution.target != nil ? 2 : 1
-        // A query the phrase left out isn't part of what runs, so the row and the tally drop it too.
-        let queryWords = resolution.note == nil ? Array(words.dropFirst(keyCount)) : []
-        let query = queryWords.joined(separator: " ")
+        // A query the phrase left out isn't part of what runs, so the row and the tally drop it too; one that
+        // went through folders is written with their names, so `repo lyc` and `repo lyceum` count as one.
+        let walked = resolution.steps.map(\.name)
+        let queryWords = resolution.note != nil ? [] : walked.isEmpty ? Array(words.dropFirst(keyCount)) : walked
+        let query = walked.isEmpty ? [queryWords.joined(separator: " ")].filter { !$0.isEmpty } : walked
         let phrase = (words.prefix(keyCount).map { $0.lowercased() } + queryWords).joined(separator: " ")
+        // Tab on a phrase that went through folders writes out the names it reached, ready for the next level.
+        let completion = resolution.steps.last.map { phrase + ($0.isFolder ? " " : "") } ?? completion
         // A typed verb leads the title, so `ff gh` and `gh` don't read alike; a default verb stays unnamed.
         let names = typedVerb ? [resolution.verb.title, resolution.target?.title].compactMap(\.self)
             : [resolution.target?.title ?? resolution.verb.title]
         return Candidate(
             id: id,
             key: phrase,
-            title: (names + (query.isEmpty ? [] : [query])).joined(separator: " · "),
+            title: (names + query).joined(separator: " · "),
             detail: resolution.action.summary,
             note: resolution.note,
             outcome: .perform(resolution.action),
