@@ -207,6 +207,11 @@ Two rows always stay first, so the same keystrokes always do the same thing: a k
 phrase as typed once it's past its choices. Return on `ff gh gl` opens `gl`, even if `ff gh gloss` is the
 row below it.
 
+Phrases that differ only in case count as one, under the spelling used last. After the vocabulary's own
+matches come phrases with a word that starts with each typed word, in order, so `swiftl` finds `ff gh
+SwiftLucid` and `term` finds `app Terminal`. Rows that only have the typed letters scattered through them
+come after those.
+
 A word matches keys and titles, best first: an exact key, then a key prefix, then a prefix of a word in
 the title (`eco` finds The Economist), then the word's letters in order anywhere in a key or title. Use
 outranks how well a word matched, after an exact key; ties keep file order, so the file's author sets it.

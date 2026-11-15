@@ -14,6 +14,31 @@ struct UsageTests {
         #expect(usage.counts == ["ff te": 2])
     }
 
+    /// Checks that phrases differing only in case count as one, under the spelling used last.
+    @Test func countsPhrasesRegardlessOfCase() {
+        var usage = Usage(counts: ["app terminal": 2, "App Terminal": 1])
+        #expect(usage.counts == ["app terminal": 3])
+        usage.record("app Terminal")
+        #expect(usage.counts == ["app Terminal": 4])
+    }
+
+    /// Checks that a typed word can start any word of a phrase, with several typed words kept in order.
+    @Test func findsPhrasesByAnyWord() {
+        #expect(usage.phrases(containing: "chi").map(\.phrase) == ["ff te china"])
+        #expect(usage.phrases(containing: "te ch").map(\.phrase) == ["ff te china"])
+        #expect(usage.phrases(containing: "ch te").isEmpty)
+        #expect(usage.phrases(containing: "").isEmpty)
+    }
+
+    /// Checks that a phrase found by a word in its middle is offered when nothing in the vocabulary matches,
+    /// and stays below an exact key and the vocabulary's own matches.
+    @Test func offersPhrasesFoundByAnyWord() {
+        #expect(matcher.candidates(for: "chi").first?.key == "ff te china")
+        let rows = matcher.candidates(for: "te")
+        #expect(rows.first?.key == "te")
+        #expect(rows.last?.key == "ff te china")
+    }
+
     /// Checks that continuations match whole typed words and the start of the one being typed, most used first.
     @Test func continuesTypedWords() {
         #expect(usage.continuations(of: "").map(\.phrase) == ["ff te", "ff te china", "src", "ff hn", "g swift"])

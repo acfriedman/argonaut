@@ -6,9 +6,23 @@ import ShorthandConfig
 /// While the first word is typed, rows are verbs and the targets of collections with a default verb.
 /// After a verb that takes a collection, they are its targets. After that, the row is the phrase. Phrases
 /// from ``Usage`` that continue the text come next, most used first, and the rest are ordered by how often
-/// they led to a run. A row whose key is exactly the word typed, or the phrase as typed, always stays first,
+/// they led to a run. Then come phrases with a word that starts with each typed word, so `swiftl` finds
+/// `ff gh SwiftLucid`, and last the rows that only have the word's letters scattered through them. A row whose key is
+/// exactly the word typed, or the phrase as typed, always stays first,
 /// so the same keystrokes always do the same thing.
 public struct Matcher: Sendable {
+    /// The rows from the vocabulary, in the three places they go in the list.
+    private struct Matches {
+        /// Rows that stay first: a key typed exactly, or the phrase as typed.
+        var pinned: [Candidate] = []
+
+        /// Rows whose key or title starts with the word, or every row when the word is empty.
+        var strong: [Candidate] = []
+
+        /// Rows that only have the word's letters scattered through them, which go last.
+        var weak: [Candidate] = []
+    }
+
     /// One row and what it is sorted by.
     private struct Ranked {
         /// How well the word matched, best first.
@@ -58,10 +72,13 @@ public struct Matcher: Sendable {
     /// - Parameter text: The text as typed, where a trailing space means the last word is done.
     /// - Returns: The rows, at most ``limit`` of them; with nothing typed, the most used phrases, then the verbs.
     public func candidates(for text: String) -> [Candidate] {
-        let (rows, pinned) = matches(for: text)
+        let rows = matches(for: text)
         var seenIDs: Set<String> = []
         var seenPhrases: Set<String> = []
-        let merged = (rows.prefix(pinned) + predictions(for: text) + rows.dropFirst(pinned)).filter { row in
+        let continuing = predictions(usage.continuations(of: text))
+        let elsewhere = predictions(usage.phrases(containing: text))
+        let ordered = rows.pinned + continuing + rows.strong + elsewhere + rows.weak
+        let merged = ordered.filter { row in
             guard seenIDs.insert(row.id).inserted else { return false }
             guard let phrase = row.phrase?.lowercased() else { return true }
             return seenPhrases.insert(phrase).inserted
@@ -69,11 +86,11 @@ public struct Matcher: Sendable {
         return limit.map { Array(merged.prefix($0)) } ?? merged
     }
 
-    /// The rows from the vocabulary alone, and how many at the start must stay there.
+    /// The rows from the vocabulary alone.
     ///
     /// - Parameter text: The text as typed.
-    /// - Returns: The rows, and how many lead with an exact key or are the phrase as typed.
-    private func matches(for text: String) -> (rows: [Candidate], pinned: Int) {
+    /// - Returns: The rows, sorted into where they go in the list.
+    private func matches(for text: String) -> Matches {
         let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
         let endsInSpace = text.last?.isWhitespace ?? false
         guard let first = words.first else {
@@ -87,14 +104,14 @@ public struct Matcher: Sendable {
            let collection = verb.takes.flatMap(vocabulary.collection) {
             return targets(in: collection, for: verb, matching: words.count == 2 ? words[1] : "")
         }
-        return ([phrase(text, words: words)], 1)
+        return Matches(pinned: [phrase(text, words: words)])
     }
 
     /// Rows for the first word: verbs, and targets that run their collection's default verb.
     ///
     /// - Parameter word: The word so far.
-    /// - Returns: The matching rows, best first, and how many have the exact key.
-    private func firstWords(matching word: String) -> (rows: [Candidate], pinned: Int) {
+    /// - Returns: The matching rows, best first, sorted into where they go in the list.
+    private func firstWords(matching word: String) -> Matches {
         var ranked: [Ranked] = []
         for (order, verb) in vocabulary.verbs.enumerated() {
             guard let rank = rank(word, key: verb.key, title: verb.title) else { continue }
@@ -127,12 +144,12 @@ public struct Matcher: Sendable {
     ///   - collection: The collection the verb takes.
     ///   - verb: The verb.
     ///   - word: The target's word so far.
-    /// - Returns: The matching targets, best first, and how many have the exact key.
+    /// - Returns: The matching targets, best first, sorted into where they go in the list.
     private func targets(
         in collection: TargetCollection,
         for verb: Verb,
         matching word: String
-    ) -> (rows: [Candidate], pinned: Int) {
+    ) -> Matches {
         var ranked: [Ranked] = []
         for (order, target) in collection.targets.enumerated() {
             guard let rank = rank(word, key: target.key, title: target.title) else { continue }
@@ -155,21 +172,25 @@ public struct Matcher: Sendable {
     /// and file order.
     ///
     /// - Parameter ranked: The rows.
-    /// - Returns: The rows in that order, and how many have the exact key.
-    private func sorted(_ ranked: [Ranked]) -> (rows: [Candidate], pinned: Int) {
+    /// - Returns: The rows in that order, sorted into where they go in the list.
+    private func sorted(_ ranked: [Ranked]) -> Matches {
         let rows = ranked.sorted { left, right in
             (left.rank == 0 ? 0 : 1, -left.uses, left.rank, left.group, left.order)
                 < (right.rank == 0 ? 0 : 1, -right.uses, right.rank, right.group, right.order)
         }
-        return (rows.map(\.candidate), ranked.count { $0.rank == 0 })
+        return Matches(
+            pinned: rows.filter { $0.rank == 0 }.map(\.candidate),
+            strong: rows.filter { $0.rank != 0 && $0.rank != 3 }.map(\.candidate),
+            weak: rows.filter { $0.rank == 3 }.map(\.candidate)
+        )
     }
 
-    /// Rows for the phrases that have run before and continue the text, most used first.
+    /// Rows for phrases that have run before, most used first.
     ///
-    /// - Parameter text: The text as typed.
-    /// - Returns: A row for each such phrase that still resolves, up to ten.
-    private func predictions(for text: String) -> [Candidate] {
-        usage.continuations(of: text).prefix(10).compactMap { used in
+    /// - Parameter used: The phrases with their counts, in order.
+    /// - Returns: A row for each phrase that still resolves, up to ten.
+    private func predictions(_ used: [(phrase: String, count: Int)]) -> [Candidate] {
+        used.prefix(10).compactMap { used in
             guard case let .success(resolution) = resolver.resolve(used.phrase) else { return nil }
             let words = used.phrase.split(separator: " ").map(String.init)
             return row(
