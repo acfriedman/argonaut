@@ -23,8 +23,8 @@ extension Matcher {
     /// - Parameters:
     ///   - words: The phrase's words.
     ///   - endsInSpace: Whether the last word is done.
-    /// - Returns: A row for each item whose name starts with the word being typed, most used first, then in
-    ///   Finder's order; none when the phrase isn't going through folders.
+    /// - Returns: A row for each item whose name starts with the word being typed, most used first, then
+    ///   folders before files, each in Finder's order; none when the phrase isn't going through folders.
     func folderRows(_ words: [String], endsInSpace: Bool) -> [Candidate] {
         guard let keyed = keyed(words), let base = resolver.folder(for: keyed.verb, target: keyed.target) else {
             return []
@@ -39,8 +39,10 @@ extension Matcher {
         let keys = words.prefix(keyed.count).map { $0.lowercased() }
         let names = keyed.typedVerb ? [keyed.verb.title, keyed.target?.title].compactMap(\.self)
             : [keyed.target?.title ?? keyed.verb.title]
-        let rows = resolver.folders.items(in: folder)
+        let matching = resolver.folders.items(in: folder)
             .filter { partial.isEmpty || $0.name.lowercased().hasPrefix(partial) }
+        // Folders before files, since the listing is mostly for going deeper; use still outranks both.
+        let rows = (matching.filter(\.isFolder) + matching.filter { !$0.isFolder })
             .enumerated()
             .map { order, item in
                 let walked = steps.map(\.name) + [item.name]

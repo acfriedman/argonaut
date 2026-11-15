@@ -84,11 +84,11 @@ struct FolderTests {
         #expect(matcher.candidates(for: "repo ").map(\.key) == ["repo", "repo lyceum", "repo lyceum-explainers"])
         #expect(matcher.candidates(for: "repo lyceum ").map(\.key) == [
             "repo lyceum",
-            "repo lyceum README.md",
-            "repo lyceum scripts"
+            "repo lyceum scripts",
+            "repo lyceum README.md"
         ])
         #expect(matcher.candidates(for: "repo lyc").map(\.key) == ["repo lyceum", "repo lyceum-explainers"])
-        #expect(matcher.candidates(for: "repo lyceum ").last?.completion == "repo lyceum scripts ")
+        #expect(matcher.candidates(for: "repo lyceum ").dropFirst().first?.completion == "repo lyceum scripts ")
     }
 
     /// Checks that Tab on the phrase as typed writes out the names it went through, with a space after a folder.
@@ -105,6 +105,13 @@ struct FolderTests {
     /// A matcher for that verb, listing three rows as the panel does.
     private var matcher: Matcher {
         Matcher(resolver: resolver, limit: 3)
+    }
+
+    /// Checks that a file you've opened outranks the folders beside it, which otherwise come first.
+    @Test func useOutranksFoldersFirst() {
+        let usage = Usage(counts: ["repo lyceum README.md": 2])
+        let rows = Matcher(resolver: resolver, usage: usage).candidates(for: "repo lyceum ")
+        #expect(rows.map(\.key) == ["repo lyceum", "repo lyceum README.md", "repo lyceum scripts"])
     }
 
     /// Checks that the folders you've opened most come first.

@@ -166,8 +166,8 @@ item named it, ignoring case, or else the first item, in Finder's order, whose n
 `My Notes`. A word that picks nothing, or one after a file, makes the phrase unresolved. A phrase that went
 through folders is counted with the names it went through, so `repo lyc` and `repo lyceum` are one phrase.
 
-In the panel, such a phrase lists what's inside the folder it has reached, filtered by the word being typed
-and most used first, and Tab completes the highlighted name, with a space after a folder.
+In the panel, such a phrase lists what's inside the folder it has reached, filtered by the word being typed,
+most used first and then folders before files, and Tab completes the highlighted name, with a space after a folder.
 
 ### Includes and trust
 
