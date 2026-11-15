@@ -101,8 +101,10 @@ final class PanelModel {
         submit()
     }
 
-    /// Runs the highlighted row: performs its action after closing the panel, completes it, or beeps.
+    /// Runs the highlighted row: performs its action after closing the panel and counts it, completes it, or
+    /// beeps.
     private func submit() {
+        let phrase = prompt.selected?.phrase
         switch prompt.submit() {
         case let .perform(action):
             onClose()
@@ -112,6 +114,9 @@ final class PanelModel {
                 do {
                     try await launcher.perform(action)
                     library.report(nil)
+                    if let phrase {
+                        library.record(phrase)
+                    }
                 } catch {
                     library.report("\(error)")
                     NSSound.beep()

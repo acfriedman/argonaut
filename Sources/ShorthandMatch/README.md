@@ -4,7 +4,7 @@ Resolves typed phrases against a vocabulary and ranks what could come next, so t
 
 ## Overview
 
-A ``Resolver`` turns an exact phrase into a ``Resolution`` holding the ``Action`` it runs, or says why it can't with ``Unresolved``. A ``Matcher`` turns text still being typed into each ``Candidate`` the panel lists, best first, with exact keys always on top. A ``Prompt`` holds the panel's text and highlight and decides what each key does, so that behavior is tested without a window.
+A ``Resolver`` turns an exact phrase into a ``Resolution`` holding the ``Action`` it runs, or says why it can't with ``Unresolved``. A ``Matcher`` turns text still being typed into each ``Candidate`` the panel lists, exact keys first, then what ``Usage`` says has run most. A ``Prompt`` holds the panel's text and highlight and decides what each key does, so that behavior is tested without a window.
 
 ## Topics
 
@@ -20,5 +20,6 @@ A ``Resolver`` turns an exact phrase into a ``Resolution`` holding the ``Action`
 - ``Matcher``
 - ``Candidate``
 - ``Candidate/Outcome``
+- ``Usage``
 - ``Prompt``
 - ``Prompt/Submission``

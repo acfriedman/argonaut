@@ -46,8 +46,8 @@ struct MatcherTests {
     /// - Throws: When the matcher offers no row, which fails the test.
     @Test func previewsWholePhrases() throws {
         let row = try #require(Fixture.matcher.candidates(for: "ff te china").first)
-        #expect(row.key == "ff te")
-        #expect(row.title == "Firefox · The Economist")
+        #expect(row.key == "ff te china")
+        #expect(row.title == "The Economist · china")
         #expect(row.detail == "https://www.economist.com/search?q=china in Firefox")
         let unknown = try #require(Fixture.matcher.candidates(for: "zz top").first)
         #expect(unknown.outcome == .unavailable)

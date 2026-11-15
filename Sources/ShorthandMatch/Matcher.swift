@@ -1,53 +1,21 @@
 import ShorthandConfig
 
-/// A row the panel offers: what it shows, what Return does, and what Tab completes the text to.
-public struct Candidate: Sendable, Hashable, Identifiable {
-    /// What pressing Return on the row does.
-    public enum Outcome: Sendable, Hashable {
-        /// Runs the action.
-        case perform(Action)
-
-        /// Completes the text, as Tab does, since the phrase needs more first.
-        case complete
-
-        /// Nothing, since the phrase can't run; the row says why.
-        case unavailable
-    }
-
-    /// What tells the row apart from the others in the list.
-    public let id: String
-
-    /// The key the row stands for, as typed.
-    public let key: String
-
-    /// The row's name: a verb's or target's title, or why a phrase can't run.
-    public let title: String
-
-    /// What Return opens and in which app, or what the phrase needs next.
-    public let detail: String
-
-    /// Something more to say, such as a query that was left out.
-    public let note: String?
-
-    /// What Return does.
-    public let outcome: Outcome
-
-    /// The text Tab completes to.
-    public let completion: String
-
-    /// Where the file defines what the row stands for, so it can be opened there.
-    public let location: Location?
-}
-
-/// Turns typed text into the rows the panel lists, following the part of the phrase being typed.
+/// Turns typed text into the rows the panel lists, following the part of the phrase being typed and
+/// leading with what you've run most.
 ///
 /// While the first word is typed, rows are verbs and the targets of collections with a default verb.
-/// After a verb that takes a collection, they are its targets. After that, the one row is the phrase.
+/// After a verb that takes a collection, they are its targets. After that, the row is the phrase. Phrases
+/// from ``Usage`` that continue the text come next, most used first, and the rest are ordered by how often
+/// they led to a run. A row whose key is exactly the word typed, or the phrase as typed, always stays first,
+/// so the same keystrokes always do the same thing.
 public struct Matcher: Sendable {
     /// One row and what it is sorted by.
     private struct Ranked {
         /// How well the word matched, best first.
         let rank: Int
+
+        /// How many runs began the way the row completes.
+        let uses: Int
 
         /// Verbs before targets.
         let group: Int
@@ -62,6 +30,12 @@ public struct Matcher: Sendable {
     /// Resolves phrases and the rows that preview them.
     public let resolver: Resolver
 
+    /// How often each phrase has run.
+    public let usage: Usage
+
+    /// The most rows to list, or `nil` for all of them.
+    public let limit: Int?
+
     /// The verbs and targets rows come from.
     public var vocabulary: Vocabulary {
         resolver.vocabulary
@@ -69,16 +43,37 @@ public struct Matcher: Sendable {
 
     /// Makes a matcher.
     ///
-    /// - Parameter resolver: Resolves phrases and the rows that preview them.
-    public init(resolver: Resolver) {
+    /// - Parameters:
+    ///   - resolver: Resolves phrases and the rows that preview them.
+    ///   - usage: How often each phrase has run.
+    ///   - limit: The most rows to list, or `nil` for all of them.
+    public init(resolver: Resolver, usage: Usage = Usage(), limit: Int? = nil) {
         self.resolver = resolver
+        self.usage = usage
+        self.limit = limit
     }
 
     /// The rows for typed text, best first.
     ///
     /// - Parameter text: The text as typed, where a trailing space means the last word is done.
-    /// - Returns: The rows; with nothing typed, every verb in file order.
+    /// - Returns: The rows, at most ``limit`` of them; with nothing typed, the most used phrases, then the verbs.
     public func candidates(for text: String) -> [Candidate] {
+        let (rows, pinned) = matches(for: text)
+        var seenIDs: Set<String> = []
+        var seenPhrases: Set<String> = []
+        let merged = (rows.prefix(pinned) + predictions(for: text) + rows.dropFirst(pinned)).filter { row in
+            guard seenIDs.insert(row.id).inserted else { return false }
+            guard let phrase = row.phrase?.lowercased() else { return true }
+            return seenPhrases.insert(phrase).inserted
+        }
+        return limit.map { Array(merged.prefix($0)) } ?? merged
+    }
+
+    /// The rows from the vocabulary alone, and how many at the start must stay there.
+    ///
+    /// - Parameter text: The text as typed.
+    /// - Returns: The rows, and how many lead with an exact key or are the phrase as typed.
+    private func matches(for text: String) -> (rows: [Candidate], pinned: Int) {
         let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
         let endsInSpace = text.last?.isWhitespace ?? false
         guard let first = words.first else {
@@ -92,18 +87,24 @@ public struct Matcher: Sendable {
            let collection = verb.takes.flatMap(vocabulary.collection) {
             return targets(in: collection, for: verb, matching: words.count == 2 ? words[1] : "")
         }
-        return [phrase(text, words: words)]
+        return ([phrase(text, words: words)], 1)
     }
 
     /// Rows for the first word: verbs, and targets that run their collection's default verb.
     ///
     /// - Parameter word: The word so far.
-    /// - Returns: The matching rows, best first; for an empty word, every verb in file order.
-    private func firstWords(matching word: String) -> [Candidate] {
+    /// - Returns: The matching rows, best first, and how many have the exact key.
+    private func firstWords(matching word: String) -> (rows: [Candidate], pinned: Int) {
         var ranked: [Ranked] = []
         for (order, verb) in vocabulary.verbs.enumerated() {
             guard let rank = rank(word, key: verb.key, title: verb.title) else { continue }
-            ranked.append(Ranked(rank: rank, group: 0, order: order, candidate: candidate(for: verb)))
+            ranked.append(Ranked(
+                rank: rank,
+                uses: uses(verb.key),
+                group: 0,
+                order: order,
+                candidate: candidate(for: verb)
+            ))
         }
         if !word.isEmpty {
             var order = 0
@@ -112,14 +113,77 @@ public struct Matcher: Sendable {
                 for target in collection.targets {
                     order += 1
                     guard let rank = rank(word, key: target.key, title: target.title) else { continue }
-                    let row = candidate(for: target, with: verb, completion: "\(target.key) ")
-                    ranked.append(Ranked(rank: rank, group: 1, order: order, candidate: row))
+                    let row = candidate(for: target, with: verb, phrase: target.key)
+                    ranked.append(Ranked(rank: rank, uses: uses(target.key), group: 1, order: order, candidate: row))
                 }
             }
         }
         return sorted(ranked)
     }
 
+    /// Rows for a verb's target.
+    ///
+    /// - Parameters:
+    ///   - collection: The collection the verb takes.
+    ///   - verb: The verb.
+    ///   - word: The target's word so far.
+    /// - Returns: The matching targets, best first, and how many have the exact key.
+    private func targets(
+        in collection: TargetCollection,
+        for verb: Verb,
+        matching word: String
+    ) -> (rows: [Candidate], pinned: Int) {
+        var ranked: [Ranked] = []
+        for (order, target) in collection.targets.enumerated() {
+            guard let rank = rank(word, key: target.key, title: target.title) else { continue }
+            let phrase = "\(verb.key) \(target.key)"
+            let row = candidate(for: target, with: verb, phrase: phrase)
+            ranked.append(Ranked(rank: rank, uses: uses(phrase), group: 0, order: order, candidate: row))
+        }
+        return sorted(ranked)
+    }
+
+    /// How many runs began with a phrase's words.
+    ///
+    /// - Parameter phrase: The words, separated by spaces.
+    /// - Returns: The count.
+    private func uses(_ phrase: String) -> Int {
+        usage.count(startingWith: phrase.split(separator: " ").map(String.init))
+    }
+
+    /// Orders rows with exact keys first, then by use, then by how well they matched, verbs before targets,
+    /// and file order.
+    ///
+    /// - Parameter ranked: The rows.
+    /// - Returns: The rows in that order, and how many have the exact key.
+    private func sorted(_ ranked: [Ranked]) -> (rows: [Candidate], pinned: Int) {
+        let rows = ranked.sorted { left, right in
+            (left.rank == 0 ? 0 : 1, -left.uses, left.rank, left.group, left.order)
+                < (right.rank == 0 ? 0 : 1, -right.uses, right.rank, right.group, right.order)
+        }
+        return (rows.map(\.candidate), ranked.count { $0.rank == 0 })
+    }
+
+    /// Rows for the phrases that have run before and continue the text, most used first.
+    ///
+    /// - Parameter text: The text as typed.
+    /// - Returns: A row for each such phrase that still resolves, up to ten.
+    private func predictions(for text: String) -> [Candidate] {
+        usage.continuations(of: text).prefix(10).compactMap { used in
+            guard case let .success(resolution) = resolver.resolve(used.phrase) else { return nil }
+            let words = used.phrase.split(separator: " ").map(String.init)
+            return row(
+                id: "usage:\(used.phrase)",
+                words: words,
+                resolution: resolution,
+                completion: used.phrase,
+                uses: used.count
+            )
+        }
+    }
+}
+
+extension Matcher {
     /// The row for a verb typed as the first word.
     ///
     /// - Parameter verb: The verb.
@@ -137,6 +201,11 @@ public struct Matcher: Sendable {
             case let .failure(unresolved): (detail, outcome) = (unresolved.reason, .unavailable)
             }
         }
+        let runs = if case .perform = outcome {
+            true
+        } else {
+            false
+        }
         return Candidate(
             id: "verb:\(verb.key)",
             key: verb.key,
@@ -145,25 +214,98 @@ public struct Matcher: Sendable {
             note: nil,
             outcome: outcome,
             completion: "\(verb.key) ",
-            location: verb.location
+            location: verb.location,
+            phrase: runs ? verb.key : nil,
+            uses: nil
         )
     }
 
-    /// Rows for a verb's target.
+    /// The row for a target, run with a verb.
     ///
     /// - Parameters:
-    ///   - collection: The collection the verb takes.
-    ///   - verb: The verb.
-    ///   - word: The target's word so far.
-    /// - Returns: The matching targets, best first; for an empty word, all of them in file order.
-    private func targets(in collection: TargetCollection, for verb: Verb, matching word: String) -> [Candidate] {
-        var ranked: [Ranked] = []
-        for (order, target) in collection.targets.enumerated() {
-            guard let rank = rank(word, key: target.key, title: target.title) else { continue }
-            let row = candidate(for: target, with: verb, completion: "\(verb.key) \(target.key) ")
-            ranked.append(Ranked(rank: rank, group: 0, order: order, candidate: row))
+    ///   - target: The target.
+    ///   - verb: The verb that runs it.
+    ///   - phrase: The phrase the row stands for, such as `ff te`, or `te` for a default verb.
+    /// - Returns: A row that runs the verb on the target, or says why it can't.
+    private func candidate(for target: Target, with verb: Verb, phrase: String) -> Candidate {
+        let detail: String
+        let outcome: Candidate.Outcome
+        switch resolver.resolve(verb, target: target, query: nil) {
+        case let .success(resolution): (detail, outcome) = (resolution.action.summary, .perform(resolution.action))
+        case let .failure(unresolved): (detail, outcome) = (unresolved.reason, .unavailable)
         }
-        return sorted(ranked)
+        let runs = if case .perform = outcome {
+            true
+        } else {
+            false
+        }
+        return Candidate(
+            id: "target:\(target.collection)/\(target.key)",
+            key: target.key,
+            title: target.title,
+            detail: detail,
+            note: nil,
+            outcome: outcome,
+            completion: phrase + " ",
+            location: target.location,
+            phrase: runs ? phrase : nil,
+            uses: nil
+        )
+    }
+
+    /// The one row for a phrase past its choices, which runs it or says why it can't.
+    ///
+    /// - Parameters:
+    ///   - text: The phrase as typed.
+    ///   - words: Its words.
+    /// - Returns: The row.
+    private func phrase(_ text: String, words: [String]) -> Candidate {
+        switch resolver.resolve(text) {
+        case let .success(resolution):
+            row(id: "phrase", words: words, resolution: resolution, completion: text, uses: nil)
+        case let .failure(unresolved):
+            Candidate(
+                id: "phrase",
+                key: words[0],
+                title: unresolved.reason,
+                detail: "",
+                note: nil,
+                outcome: .unavailable,
+                completion: text,
+                location: nil,
+                phrase: nil,
+                uses: nil
+            )
+        }
+    }
+
+    /// The row for a phrase that resolves, named by its target, or its verb when it has none, and its query.
+    ///
+    /// - Parameters:
+    ///   - id: What tells the row apart from the others.
+    ///   - words: The phrase's words.
+    ///   - resolution: What the phrase resolves to.
+    ///   - completion: The text Tab completes to.
+    ///   - uses: How many times the phrase has run, for a row offered because of it.
+    /// - Returns: The row, keyed by the whole phrase with its keys in lowercase.
+    private func row(id: String, words: [String], resolution: Resolution, completion: String, uses: Int?) -> Candidate {
+        let typedVerb = words[0].lowercased() == resolution.verb.key
+        let keyCount = typedVerb && resolution.target != nil ? 2 : 1
+        let query = words.dropFirst(keyCount).joined(separator: " ")
+        let phrase = (words.prefix(keyCount).map { $0.lowercased() } + words.dropFirst(keyCount)).joined(separator: " ")
+        let name = resolution.target?.title ?? resolution.verb.title
+        return Candidate(
+            id: id,
+            key: phrase,
+            title: query.isEmpty ? name : "\(name) · \(query)",
+            detail: resolution.action.summary,
+            note: resolution.note,
+            outcome: .perform(resolution.action),
+            completion: completion,
+            location: resolution.target?.location ?? resolution.verb.location,
+            phrase: phrase,
+            uses: uses
+        )
     }
 
     /// How well a word matches a key and title, so exact keys always come first.
@@ -211,75 +353,5 @@ public struct Matcher: Sendable {
             }
         }
         return remaining.isEmpty
-    }
-
-    /// The row for a target, run with a verb.
-    ///
-    /// - Parameters:
-    ///   - target: The target.
-    ///   - verb: The verb that runs it.
-    ///   - completion: The text Tab completes to.
-    /// - Returns: A row that runs the verb on the target, or says why it can't.
-    private func candidate(for target: Target, with verb: Verb, completion: String) -> Candidate {
-        let detail: String
-        let outcome: Candidate.Outcome
-        switch resolver.resolve(verb, target: target, query: nil) {
-        case let .success(resolution): (detail, outcome) = (resolution.action.summary, .perform(resolution.action))
-        case let .failure(unresolved): (detail, outcome) = (unresolved.reason, .unavailable)
-        }
-        return Candidate(
-            id: "target:\(target.collection)/\(target.key)",
-            key: target.key,
-            title: target.title,
-            detail: detail,
-            note: nil,
-            outcome: outcome,
-            completion: completion,
-            location: target.location
-        )
-    }
-
-    /// Orders rows by how well they matched, then verbs before targets, then file order.
-    ///
-    /// - Parameter ranked: The rows.
-    /// - Returns: The rows in that order.
-    private func sorted(_ ranked: [Ranked]) -> [Candidate] {
-        ranked.sorted { ($0.rank, $0.group, $0.order) < ($1.rank, $1.group, $1.order) }.map(\.candidate)
-    }
-
-    /// The one row for a phrase past its choices, which runs it or says why it can't.
-    ///
-    /// - Parameters:
-    ///   - text: The phrase as typed.
-    ///   - words: Its words.
-    /// - Returns: The row.
-    private func phrase(_ text: String, words: [String]) -> Candidate {
-        switch resolver.resolve(text) {
-        case let .success(resolution):
-            let typedVerb = words[0].lowercased() == resolution.verb.key
-            let keys = typedVerb ? [resolution.verb.key, resolution.target?.key].compactMap(\.self) : [words[0]]
-            let titles = [resolution.verb.title, resolution.target?.title].compactMap(\.self)
-            return Candidate(
-                id: "phrase",
-                key: keys.joined(separator: " "),
-                title: titles.joined(separator: " · "),
-                detail: resolution.action.summary,
-                note: resolution.note,
-                outcome: .perform(resolution.action),
-                completion: text,
-                location: resolution.target?.location ?? resolution.verb.location
-            )
-        case let .failure(unresolved):
-            return Candidate(
-                id: "phrase",
-                key: words[0],
-                title: unresolved.reason,
-                detail: "",
-                note: nil,
-                outcome: .unavailable,
-                completion: text,
-                location: nil
-            )
-        }
     }
 }

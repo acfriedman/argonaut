@@ -19,11 +19,12 @@ language lives in a file, it is reviewed, diffed, shared and checked in CI like 
 
 ## Principles
 
-1. **The file is the product.** What a phrase does is decided by the config alone; the app keeps no state
-   that changes it.
+1. **The file is the product.** What a phrase does is decided by the config alone. The app's only state
+   is a tally of what has run, which orders rows but never changes what a phrase does.
 2. **Same keystrokes, same result.** An exact phrase always resolves the same way, so muscle memory holds.
    Fuzzy matching helps you find a phrase; it never changes what an exact one does.
-3. **Show before doing.** The panel shows what Return will open, and with which app, before you press it.
+3. **Show before doing, briefly.** The highlighted row names what Return runs, by its target and query, and
+   the keys that run it. Where it goes lives in the file, which ⌘E opens.
 4. **Shared files can't run code.** A file included from someone else opens web pages only; commands and
    local paths come from files you trust ([Includes and trust](#includes-and-trust)).
 5. **Small.** The first versions are the language, the panel, the hotkey and live reload.
@@ -181,19 +182,33 @@ a file someone else edits. Pulling a team repo can't make your machine run anyth
 
 ## The panel
 
-One text field over a list of rows. Each row shows a key, its title, and what Return will open with which
-app. A banner under the list shows errors in the files; warnings stay in the menu and `shorthand check`.
+One text field over a list of three rows. Each row is one line: a title on the leading side, and the
+phrase that runs it on the trailing side, like a menu's shortcuts, so a long phrase never moves a title. A
+phrase's title is its target and query, as in `GitHub · gloss`, or its verb's when it has no target.
+Counts, URLs, and notes stay out of the row. A banner under the list shows errors in the files; warnings
+stay in the menu and `shorthand check`.
 
-The list follows the part of the phrase being typed:
+The rows follow the part of the phrase being typed:
 
-- **Nothing typed:** every verb, in file order.
 - **First word:** verbs, and the targets of collections with a default verb.
 - **After a verb that takes a collection:** that collection's targets.
-- **After the target, or a verb that takes none:** one row, the resolved action, updating with the query.
+- **After the target, or a verb that takes none:** the resolved action, updating with the query.
+
+### Predictions
+
+The app tallies each phrase that runs from the panel, kept on this Mac in
+`~/Library/Application Support/Shorthand/usage.json` (or `$SHORTHAND_USAGE`) and never in the phrases
+file. The rows lead with the phrases that continue what's typed, most used first:
+opened fresh, the three phrases run most; after `ff `, what ran most after `ff`; after `ff gh `, the repos
+opened most with it. The rows from the vocabulary follow, also ordered by how often they led to a run.
+
+Two rows always stay first, so the same keystrokes always do the same thing: a key typed exactly, and the
+phrase as typed once it's past its choices. Return on `ff gh gl` opens `gl`, even if `ff gh gloss` is the
+row below it.
 
 A word matches keys and titles, best first: an exact key, then a key prefix, then a prefix of a word in
-the title (`eco` finds The Economist), then the word's letters in order anywhere in a key or title. Ties
-keep file order, so the file's author sets it.
+the title (`eco` finds The Economist), then the word's letters in order anywhere in a key or title. Use
+outranks how well a word matched, after an exact key; ties keep file order, so the file's author sets it.
 
 | Key | Does |
 | --- | --- |
@@ -203,8 +218,9 @@ keep file order, so the file's author sets it.
 | Esc | clears the text, then closes the panel |
 | ⌘E | opens the file that defines the highlighted row |
 
-The panel closes after running a phrase, on Esc, or when it loses focus, and opens empty. It is created
-once and shown and hidden after that, so it appears on the hotkey's frame. Matching runs on every
+The panel closes after running a phrase, on Esc, or when it loses focus, and opens empty, in the middle of
+the screen the pointer is on; its top edge stays put as rows come and go. It is created once and shown
+and hidden after that, so it appears on the hotkey's frame. Matching runs on every
 keystroke; a vocabulary of hundreds of entries needs no indexing.
 
 ## Problems
@@ -225,8 +241,9 @@ so a misspelled key can't quietly do nothing.
   Tab, Return, and Escape reach the panel before the field editor acts on them. Those and the hotkey are
   the app's only AppKit and Carbon.
 - The hotkey goes through Carbon's `RegisterEventHotKey`, which needs no Accessibility permission. It
-  defaults to ⌥Space, and Settings offers ⌃⌥Space, ⇧⌘Space, and Hyper-Space; a recorder for any key can
-  come later. ⌘Space belongs to Spotlight unless you turn that off in System Settings.
+  defaults to ⌥Space, and Settings offers ⌘Space (once Spotlight's shortcut is off), ⌃⌥Space, ⇧⌘Space, and
+  Hyper-Space; a recorder for any key can come later. ⌘Space belongs to Spotlight unless you turn that off
+  in System Settings.
 - `NSWorkspace` opens URLs and paths in the named app. `run` commands go through a login `zsh`, so they
   see your `PATH`; one that fails marks the menu bar icon with its output under Problems.
 - Launch at login uses `SMAppService`, which needs an app bundle ([Building](#building)).
@@ -303,7 +320,6 @@ at login and for handing to teammates. Signed and notarized releases come later.
 ## Later, maybe
 
 - Bundles: one key that opens several things (`morning`).
-- Fuzzy matches ordered by use, never above an exact key.
 - Alternate actions on ⌘Return, such as copying the URL.
 - Verbs that show only while certain apps are frontmost.
 - Personal variables a team file can use in paths (`{repos}/api`), so team files can name local checkouts.

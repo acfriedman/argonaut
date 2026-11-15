@@ -140,7 +140,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let height = max(hosting.fittingSize.height, 60)
-        let top = visible.maxY - visible.height * 0.2
+        // The top edge stays put as rows come and go, placed so a full panel sits in the middle of the screen.
+        let top = visible.midY + PanelView.fullHeight / 2
         panel.setFrame(
             NSRect(x: visible.midX - PanelView.width / 2, y: top - height, width: PanelView.width, height: height),
             display: true

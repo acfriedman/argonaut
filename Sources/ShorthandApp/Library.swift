@@ -32,6 +32,17 @@ final class Library {
     /// Why the last action that ran failed, until the next one succeeds.
     private(set) var launchFailure: String?
 
+    /// How often each phrase has run from the panel.
+    private(set) var usage = Usage()
+
+    /// Where the tally is kept: `SHORTHAND_USAGE` when set, and the app's support folder otherwise.
+    @ObservationIgnored private let usageFile: URL = {
+        if let path = ProcessInfo.processInfo.environment["SHORTHAND_USAGE"], !path.isEmpty {
+            return URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        }
+        return URL.applicationSupportDirectory.appendingPathComponent("Shorthand/usage.json")
+    }()
+
     /// Called after every reload, so the panel can match against the new vocabulary.
     @ObservationIgnored var onReload: () -> Void = {}
 
@@ -48,9 +59,9 @@ final class Library {
         vocabulary.hasErrors
     }
 
-    /// Makes a matcher for the current vocabulary.
+    /// Makes a matcher for the current vocabulary and tally, listing as many rows as the panel shows.
     var matcher: Matcher {
-        Matcher(resolver: Resolver(vocabulary: vocabulary))
+        Matcher(resolver: Resolver(vocabulary: vocabulary), usage: usage, limit: PanelView.visibleRows)
     }
 
     /// Starts with a file, read right away.
@@ -58,6 +69,9 @@ final class Library {
     /// - Parameter file: The file.
     init(file: URL) {
         self.file = file
+        if let data = try? Data(contentsOf: usageFile), let saved = try? JSONDecoder().decode(Usage.self, from: data) {
+            usage = saved
+        }
         reload()
     }
 
@@ -131,6 +145,24 @@ final class Library {
     /// - Parameter failure: Why it failed, or `nil` when it worked.
     func report(_ failure: String?) {
         launchFailure = failure
+    }
+
+    /// Counts a run of a phrase and saves the tally, so the panel leads with it next time.
+    ///
+    /// - Parameter phrase: The phrase that ran.
+    func record(_ phrase: String) {
+        usage.record(phrase)
+        do {
+            try FileManager.default.createDirectory(
+                at: usageFile.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(usage).write(to: usageFile, options: .atomic)
+        } catch {
+            launchFailure = "Couldn't save how often phrases run: \(error.localizedDescription)"
+        }
     }
 }
 

@@ -8,10 +8,15 @@ struct PanelView: View {
     static let width: CGFloat = 680
 
     /// Each row's height.
-    static let rowHeight: CGFloat = 48
+    static let rowHeight: CGFloat = 40
 
-    /// How many rows show before the list scrolls.
-    static let visibleRows = 8
+    /// How many rows the list shows.
+    static let visibleRows = 3
+
+    /// The panel's height with the field and a full list, which it is centered on.
+    static var fullHeight: CGFloat {
+        58 + 1 + CGFloat(visibleRows) * rowHeight + 12
+    }
 
     /// The panel's state.
     let model: PanelModel
@@ -102,7 +107,7 @@ struct PanelView: View {
     }
 }
 
-/// One row: the key, the title, and what Return does.
+/// One row: its title on the leading side and the keys that run it on the trailing side.
 struct CandidateRow: View {
     /// The row.
     let candidate: Candidate
@@ -111,32 +116,21 @@ struct CandidateRow: View {
     let isSelected: Bool
 
     var body: some View {
+        // The title leads and the keys trail, like a menu's shortcuts, so a long phrase never moves a title.
         HStack(spacing: 12) {
-            Text(candidate.key)
-                .font(.system(.body, design: .monospaced).weight(.semibold))
+            Text(candidate.outcome == .unavailable ? prose(candidate.title) : AttributedString(candidate.title))
+                .font(.body.weight(.medium))
                 .lineLimit(1)
+            Spacer(minLength: 12)
+            Text(candidate.key)
+                .font(.system(.callout, design: .monospaced).weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.head)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.08)))
-                .frame(minWidth: 64, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(candidate.outcome == .unavailable ? prose(candidate.title) : AttributedString(candidate.title))
-                    .font(.body.weight(.medium))
-                    .lineLimit(1)
-                if !detail.characters.isEmpty {
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-            }
-            Spacer(minLength: 0)
-            if candidate.outcome == .complete {
-                Text("Tab")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-            }
+                .layoutPriority(-1)
         }
         .padding(.horizontal, 12)
         .frame(height: PanelView.rowHeight)
@@ -146,15 +140,6 @@ struct CandidateRow: View {
         )
         .opacity(candidate.outcome == .unavailable ? 0.6 : 1)
         .contentShape(Rectangle())
-    }
-
-    /// What Return opens, with the row's note after it.
-    private var detail: AttributedString {
-        var text = AttributedString(candidate.detail)
-        if let note = candidate.note, !note.isEmpty {
-            text += AttributedString(text.characters.isEmpty ? "" : " — ") + prose(note)
-        }
-        return text
     }
 }
 
