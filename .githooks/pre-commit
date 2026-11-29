@@ -2,8 +2,9 @@
 # Holds each commit to the house style. The formatters fix what they can and the commit carries the
 # fix: SwiftStepdown puts helpers below their callers, then SwiftFormat formats. Then the linters judge:
 # SwiftLint blocks on errors (warnings print but never block), and SwiftLucid blocks on the doc
-# comments and module pages the commit adds or changes. SwiftLucid and SwiftStepdown run the versions
-# pinned in BuildTools. Enable once per clone with `git config core.hooksPath .githooks`;
+# comments and module pages the commit adds or changes. Last, SwiftWhy blocks until the branch's story
+# gives a reason for every declaration it changed (it passes on main). All three run the versions pinned
+# in BuildTools. Enable once per clone with `git config core.hooksPath .githooks`;
 # `git commit --no-verify` skips it.
 
 cd "$(git rev-parse --show-toplevel)" || exit 1
@@ -48,5 +49,10 @@ fi
 
 if ! swift run --quiet -c release --package-path BuildTools swiftlucid --staged --include-tests .; then
     echo "pre-commit: SwiftLucid reported doc errors above — commit aborted." >&2
+    exit 1
+fi
+
+if ! swift run --quiet -c release --package-path BuildTools swiftwhy check Sources; then
+    echo "pre-commit: the branch's story leaves changes without a reason — write the notes above." >&2
     exit 1
 fi

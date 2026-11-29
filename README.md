@@ -11,10 +11,12 @@ describes the language and where it's going.
 ## Try it
 
 ```bash
-swift run ShorthandApp
+make install
 ```
 
-The first launch writes a starter file to `~/.config/shorthand/shorthand.toml`. Press ⌥Space, type
+That builds `Shorthand.app`, puts it in `~/Applications`, and starts it; turn on Settings → Open at login
+to keep it in the menu bar after a restart. `make run` runs it from the build folder instead, and
+`make help` lists the rest. The first launch writes a starter file to `~/.config/shorthand/shorthand.toml`. Press ⌥Space, type
 `go te`, and press Return. Save the file and the panel picks up the change. From a terminal:
 
 ```bash
@@ -30,5 +32,7 @@ Enable the commit hook once per clone:
 git config core.hooksPath .githooks
 ```
 
-It reorders with SwiftStepdown and formats with SwiftFormat, then lints with SwiftLint and SwiftLucid.
-SwiftLint and SwiftFormat come from Homebrew; SwiftLucid and SwiftStepdown are pinned in `BuildTools`.
+It reorders with SwiftStepdown and formats with SwiftFormat, then lints with SwiftLint and SwiftLucid,
+and checks with SwiftWhy that the branch's story, at `.swiftwhy/changes/<branch>.md`, gives a reason for
+every change. SwiftLint and SwiftFormat come from Homebrew; SwiftLucid, SwiftStepdown and SwiftWhy are
+pinned in `BuildTools`. `make lint` runs the same checks over every file.

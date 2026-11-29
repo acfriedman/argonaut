@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Settings: which phrases file to read and which hotkey opens the panel.
+/// Settings: which phrases file to read, which hotkey opens the panel, and whether the app opens at login.
 struct SettingsView: View {
     /// The app's state.
     let model: AppModel
@@ -44,9 +44,25 @@ struct SettingsView: View {
                         .foregroundStyle(.red)
                 }
             }
+            Section("Startup") {
+                Toggle(
+                    "Open at login",
+                    isOn: Binding(get: { model.loginItem.isEnabled }, set: { model.loginItem.set($0) })
+                )
+                .disabled(!model.loginItem.isAvailable)
+                if let note = model.loginItem.note {
+                    Text(note)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .formStyle(.grouped)
         .frame(width: 480)
+        .onAppear {
+            // The user may have changed it in System Settings since Settings was last open.
+            model.loginItem.refresh()
+        }
     }
 
     /// Asks for a phrases file and switches to it.

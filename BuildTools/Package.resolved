@@ -1,5 +1,5 @@
 {
-  "originHash" : "31469357768fcdefc57fcca9a73c5b210e9f91103de46624a2bf4a06125ef409",
+  "originHash" : "2fad158063394cdda7226985fcc31124ab7d3b6be70205d530bcfba8f6bb371b",
   "pins" : [
     {
       "identity" : "swift-syntax",
@@ -17,6 +17,24 @@
       "state" : {
         "revision" : "fa53cb6577af7691fb092e63ea9fa6260d376f41",
         "version" : "0.2.0"
+      }
+    },
+    {
+      "identity" : "swiftstepdown",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/acfriedman/SwiftStepdown",
+      "state" : {
+        "revision" : "42a9e428546aa6886a9294a0f75883a29c3789ec",
+        "version" : "0.1.1"
+      }
+    },
+    {
+      "identity" : "swiftwhy",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/acfriedman/SwiftWhy",
+      "state" : {
+        "revision" : "2c1cdc061dcb175483b5f2fca94884154fa3f8e6",
+        "version" : "0.1.0"
       }
     }
   ],

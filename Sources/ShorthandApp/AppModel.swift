@@ -1,8 +1,8 @@
 import AppKit
 import Observation
 
-/// The app's state: the phrases file, the panel, and the hotkey, so the menu, the panel, and Settings
-/// share one.
+/// The app's state: the phrases file, the panel, the hotkey, and opening at login, so the menu, the
+/// panel, and Settings share one.
 @MainActor
 @Observable
 final class AppModel {
@@ -11,6 +11,9 @@ final class AppModel {
 
     /// The panel's state.
     let panel: PanelModel
+
+    /// Whether the app opens at login.
+    let loginItem = LoginItem()
 
     /// The hotkey that opens the panel.
     private(set) var hotKey: HotKeyChoice

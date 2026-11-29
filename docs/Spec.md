@@ -1,7 +1,7 @@
 # Shorthand spec
 
-2026-11-14. The first two [milestones](#milestones), the language with its CLI and the panel, are built;
-sharing is next.
+2026-11-29. The first two [milestones](#milestones), the language with its CLI and the panel, are built,
+and so are milestone 3's app bundle and launch at login; includes with trust are next.
 
 ## What it is
 
@@ -288,7 +288,8 @@ so a misspelled key can't quietly do nothing.
   in System Settings.
 - `NSWorkspace` opens URLs and paths in the named app. `run` commands go through a login `zsh`, so they
   see your `PATH`; one that fails marks the menu bar icon with its output under Problems.
-- Launch at login uses `SMAppService`, which needs an app bundle ([Building](#building)).
+- Launch at login uses `SMAppService`, which needs an app bundle ([Building](#building)). Settings shows
+  the switch turned off, with the reason, when the app runs unbundled from `swift run`.
 
 ## The CLI
 
@@ -330,12 +331,21 @@ dependencies.
 
 ### Building
 
-`swift build`, and `swift run ShorthandApp` while developing. `SHORTHAND_SNAPSHOT=<png>` makes the app
-write the panel to a PNG and quit, after typing `SHORTHAND_TYPE` and moving down `SHORTHAND_DOWN` rows, so
-the panel can be reviewed from a script; a snapshot doesn't take the keyboard or register the hotkey.
-`Scripts/bundle.sh` (milestone 3) will wrap a
-release build in `Shorthand.app` with an `Info.plist` (`LSUIElement`) and an ad hoc signature, for launch
-at login and for handing to teammates. Signed and notarized releases come later.
+`make run` (`swift run ShorthandApp`) while developing, and `make install` to use it day to day.
+`SHORTHAND_SNAPSHOT=<png>` makes the app write the panel to a PNG and quit, after typing `SHORTHAND_TYPE`
+and moving down `SHORTHAND_DOWN` rows, so the panel can be reviewed from a script; a snapshot doesn't take
+the keyboard or register the hotkey.
+
+`make app` wraps a release build in `build/Shorthand.app` with `Support/Info.plist` (`LSUIElement`, bundle
+identifier `io.github.acfriedman.Shorthand`, the version from `VERSION` and a build number from the commit
+count) and signs it with the keychain's first code-signing identity and the hardened runtime, or ad hoc
+when there is none. A stable identity keeps the login item across rebuilds. `make install` copies it to
+`~/Applications` and restarts it, moving settings saved by the unbundled app to the bundle's identifier
+once.
+
+Releasing it to others still needs: a Developer ID signature and notarization, so Gatekeeper opens it
+without a warning; a universal (arm64 and x86_64) build; an icon; and a way to get it, such as a zipped app
+on a release page or a Homebrew cask.
 
 ## Tooling
 
@@ -343,11 +353,13 @@ at login and for handing to teammates. Signed and notarized releases come later.
   120 columns, no trailing commas, and doc-comment shape rules.
 - **SwiftLucid** 0.2.0, pinned in `BuildTools`, lints every doc comment and module page. With no
   `.swiftlucid.json`, every rule is an error and internal declarations owe docs.
-- **SwiftStepdown** puts helpers below their callers, moving internal declarations too
-  (`.swiftstepdown.json`), which suits app code. It has no release yet, so `BuildTools` builds it from
-  `../SwiftStepdown`; pin a tag once it has one.
-- **`.githooks/pre-commit`** runs all four on each commit: the formatters fix the staged Swift files, then
-  SwiftLint blocks on errors and SwiftLucid on doc problems. Enable it once per clone with
+- **SwiftStepdown** 0.1.1, pinned in `BuildTools`, puts helpers below their callers, moving internal
+  declarations too (`.swiftstepdown.json`), which suits app code.
+- **SwiftWhy** 0.1.0, pinned in `BuildTools`, holds each branch to a story at
+  `.swiftwhy/changes/<branch>.md` that gives a reason for every declaration the branch changed.
+- **`.githooks/pre-commit`** runs all five on each commit: the formatters fix the staged Swift files, then
+  SwiftLint blocks on errors, SwiftLucid on doc problems, and SwiftWhy on changes the story gives no
+  reason for. `make lint` runs the checks over every file. Enable it once per clone with
   `git config core.hooksPath .githooks`.
 
 ## Milestones
@@ -357,7 +369,7 @@ at login and for handing to teammates. Signed and notarized releases come later.
 2. **The panel** (built). The menu bar app, hotkey, panel with matching and preview, live reload and
    problems.
 3. **Sharing.** Includes with trust, an example team repo that runs `shorthand check` in CI, the app
-   bundle, and launch at login.
+   bundle (built), and launch at login (built).
 
 ## Later, maybe
 
