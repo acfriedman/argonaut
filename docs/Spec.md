@@ -160,11 +160,11 @@ about it.
 ### Going through folders
 
 When a verb's `query` is a folder path ending in `/{q}`, such as `~/Repositories/{q}`, each word of the
-query goes one level deeper: `repo lyceum scripts` opens `~/Repositories/lyceum/scripts`. A word picks the
+query goes one level deeper: `repo website scripts` opens `~/Repositories/website/scripts`. A word picks the
 item named it, ignoring case, or else the first item, in Finder's order, whose name starts with it, so
-`repo lyc scr` opens the same folder. Several words can name an item with spaces in it, as `my notes` names
+`repo web scr` opens the same folder. Several words can name an item with spaces in it, as `my notes` names
 `My Notes`. A word that picks nothing, or one after a file, makes the phrase unresolved. A phrase that went
-through folders is counted with the names it went through, so `repo lyc` and `repo lyceum` are one phrase.
+through folders is counted with the names it went through, so `repo web` and `repo website` are one phrase.
 
 In the panel, such a phrase lists what's inside the folder it has reached, filtered by the word being typed,
 most used first and then folders before files, and Tab completes the highlighted name, with a space after a folder.
@@ -175,12 +175,12 @@ An alias is a short key for a whole phrase, under `[aliases]`:
 
 ```toml
 [aliases]
-lyceum = "repo lyceum"
+website = "repo website"
 spkg   = "repo Argonaut Package.swift"
 ```
 
-Typed as a phrase's first word, an alias expands to its phrase, and any words after it follow, so `lyceum
-scripts` runs `repo lyceum scripts`. It expands once, so one that starts with an alias doesn't loop. Its
+Typed as a phrase's first word, an alias expands to its phrase, and any words after it follow, so `website
+scripts` runs `repo website scripts`. It expands once, so one that starts with an alias doesn't loop. Its
 row is named like its phrase and keyed by the alias, and the tally counts it by the alias. An alias can't
 take the key of a verb, a target a default verb runs, or another alias.
 
@@ -216,7 +216,7 @@ a file someone else edits. Pulling a team repo can't make your machine run anyth
 One text field over a list of four rows: the phrase as typed when there is one, and at least three more.
 Each row is one line: a title on the leading side, and the phrase that runs it on the trailing side, like
 a menu's shortcuts, so a long phrase never moves a title. A phrase's title names the verb when it was
-typed, then the target and query, as in `Firefox · GitHub · gloss`; a target typed on its own, which runs
+typed, then the target and query, as in `Firefox · GitHub · glacier`; a target typed on its own, which runs
 its default verb, is just `GitHub`. Counts, URLs, and notes stay out of the row. A banner under the list
 shows errors in the files; warnings stay in the menu and `argonaut check`.
 
@@ -235,16 +235,16 @@ opened fresh, the four phrases run most; after `ff `, what ran most after `ff`; 
 opened most with it. The rows from the vocabulary follow, also ordered by how often they led to a run.
 
 Two rows always stay first, so the same keystrokes always do the same thing: a key typed exactly, and the
-phrase as typed once it's past its choices. Return on `ff gh gl` opens `gl`, even if `ff gh gloss` is the
+phrase as typed once it's past its choices. Return on `ff gh gl` opens `gl`, even if `ff gh glacier` is the
 row below it.
 
 Phrases that differ only in case count as one, under the spelling used last. After the vocabulary's own
-matches come phrases with a word that starts with each typed word, in order, so `swiftl` finds `ff gh
-SwiftLucid` and `term` finds `app Terminal`. Rows that only have the typed letters scattered through them
+matches come phrases with a word that starts with each typed word, in order, so `webs` finds `ff gh
+website` and `term` finds `app Terminal`. Rows that only have the typed letters scattered through them
 come after those.
 
 Of rows that go to the same page, folder, or command, only the highest is listed, whichever app opens it,
-so `gh SwiftLucid` doesn't sit under `ff gh SwiftLucid`. A query a phrase left out, such as one typed after
+so `gh website` doesn't sit under `ff gh website`. A query a phrase left out, such as one typed after
 a verb that doesn't search, isn't counted, so a misfire is never offered back.
 
 A word matches keys and titles, best first: an exact key, then a key prefix, then a prefix of a word in
@@ -378,7 +378,3 @@ on a release page or a Homebrew cask.
 - Verbs that show only while certain apps are frontmost.
 - Personal variables a team file can use in paths (`{repos}/api`), so team files can name local checkouts.
 - A sequence mode that runs keys as you press them, without typing a phrase.
-
-## Open questions
-
-- **License**, if it's shared beyond a team.

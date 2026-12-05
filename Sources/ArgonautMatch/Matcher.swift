@@ -6,8 +6,8 @@ import ArgonautConfig
 /// While the first word is typed, rows are verbs and the targets of collections with a default verb.
 /// After a verb that takes a collection, they are its targets. After that, the row is the phrase. Phrases
 /// from ``Usage`` that continue the text come next, most used first, and the rest are ordered by how often
-/// they led to a run. Then come phrases with a word that starts with each typed word, so `swiftl` finds
-/// `ff gh SwiftLucid`, and last the rows that only have the word's letters scattered through them. A row whose key is
+/// they led to a run. Then come phrases with a word that starts with each typed word, so `webs` finds
+/// `ff gh website`, and last the rows that only have the word's letters scattered through them. A row whose key is
 /// exactly the word typed, or the phrase as typed, always stays first,
 /// so the same keystrokes always do the same thing.
 public struct Matcher: Sendable {
@@ -340,7 +340,7 @@ extension Matcher {
         let typedVerb = words[0].lowercased() == resolution.verb.key
         let keyCount = typedVerb && resolution.target != nil ? 2 : 1
         // A query the phrase left out isn't part of what runs, so the row and the tally drop it too; one that
-        // went through folders is written with their names, so `repo lyc` and `repo lyceum` count as one.
+        // went through folders is written with their names, so `repo web` and `repo website` count as one.
         let walked = resolution.steps.map(\.name)
         let queryWords = resolution.note != nil ? [] : walked.isEmpty ? Array(words.dropFirst(keyCount)) : walked
         let query = walked.isEmpty ? [queryWords.joined(separator: " ")].filter { !$0.isEmpty } : walked

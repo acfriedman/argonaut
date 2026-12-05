@@ -49,7 +49,7 @@ extension Matcher {
             .enumerated()
             .map { order, item in
                 let walked = steps.map(\.name) + [item.name]
-                // A phrase that started with an alias keeps it, as `rl scripts` for `repo lyceum scripts`.
+                // A phrase that started with an alias keeps it, as `rl scripts` for `repo website scripts`.
                 let written = alias.map { [$0.key] + (keys + walked).dropFirst(aliasWords.count) } ?? keys + walked
                 let phrase = written.joined(separator: " ")
                 let path = folder + "/" + item.name

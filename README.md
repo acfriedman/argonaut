@@ -36,3 +36,7 @@ It reorders with SwiftStepdown and formats with SwiftFormat, then lints with Swi
 and checks with SwiftWhy that the branch's story, at `.swiftwhy/changes/<branch>.md`, gives a reason for
 every change. SwiftLint and SwiftFormat come from Homebrew; SwiftLucid, SwiftStepdown and SwiftWhy are
 pinned in `BuildTools`. `make lint` runs the same checks over every file.
+
+## License
+
+Copyright 2026 Andrew C. Friedman. Licensed under the [MIT License](LICENSE).

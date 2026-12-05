@@ -22,17 +22,17 @@ struct FolderTests {
     private let resolver = Resolver(
         vocabulary: Fixture.read(
             "[verbs.repo]\ntitle = \"Repositories\"\nopen = \"~/src\"\nquery = \"~/src/{q}\"\n"
-                + "[aliases]\nly = \"repo lyceum\"\n"
+                + "[aliases]\nws = \"repo website\"\n"
         ),
         home: "/Users/me",
         folders: FakeFolders(tree: [
             "/Users/me/src": [
-                FolderItem(name: "lyceum", isFolder: true),
-                FolderItem(name: "lyceum-explainers", isFolder: true),
+                FolderItem(name: "website", isFolder: true),
+                FolderItem(name: "website-archive", isFolder: true),
                 FolderItem(name: "My Notes", isFolder: true),
                 FolderItem(name: "Argonaut", isFolder: true)
             ],
-            "/Users/me/src/lyceum": [
+            "/Users/me/src/website": [
                 FolderItem(name: "README.md", isFolder: false),
                 FolderItem(name: "scripts", isFolder: true)
             ]
@@ -45,10 +45,10 @@ struct FolderTests {
     ///   - phrase: The phrase as typed.
     ///   - path: The path it should open.
     @Test(arguments: [
-        ("repo lyceum scripts", "/Users/me/src/lyceum/scripts"),
-        ("repo lyc scr", "/Users/me/src/lyceum/scripts"),
-        ("repo LYCEUM", "/Users/me/src/lyceum"),
-        ("repo lyceum-e", "/Users/me/src/lyceum-explainers"),
+        ("repo website scripts", "/Users/me/src/website/scripts"),
+        ("repo web scr", "/Users/me/src/website/scripts"),
+        ("repo WEBSITE", "/Users/me/src/website"),
+        ("repo website-a", "/Users/me/src/website-archive"),
         ("repo my notes", "/Users/me/src/My Notes"),
         ("repo arg", "/Users/me/src/Argonaut")
     ])
@@ -68,8 +68,8 @@ struct FolderTests {
             return
         }
         #expect(missing.reason == "`src` has nothing named `nope`.")
-        guard case let .failure(file) = resolver.resolve("repo lyceum readme more") else {
-            Issue.record("`repo lyceum readme more` resolved")
+        guard case let .failure(file) = resolver.resolve("repo website readme more") else {
+            Issue.record("`repo website readme more` resolved")
             return
         }
         #expect(file.reason.contains("`README.md` is a file"))
@@ -77,46 +77,46 @@ struct FolderTests {
 
     /// Checks that a row names the folders it went through, and counts as the phrase written with them.
     @Test func rowsUseTheNamesWalkedThrough() {
-        let row = matcher.candidates(for: "repo lyc scr").first
-        #expect(row?.title == "Repositories · lyceum · scripts")
-        #expect(row?.phrase == "repo lyceum scripts")
+        let row = matcher.candidates(for: "repo web scr").first
+        #expect(row?.title == "Repositories · website · scripts")
+        #expect(row?.phrase == "repo website scripts")
     }
 
     /// Checks that after the verb, and after each folder, the rows are what's inside, filtered as you type.
     @Test func listsWhatsInsideAsYouType() {
-        #expect(matcher.candidates(for: "repo ").map(\.key) == ["repo", "repo lyceum", "repo lyceum-explainers"])
-        #expect(matcher.candidates(for: "repo lyceum ").map(\.key) == [
-            "repo lyceum",
-            "repo lyceum scripts",
-            "repo lyceum README.md"
+        #expect(matcher.candidates(for: "repo ").map(\.key) == ["repo", "repo website", "repo website-archive"])
+        #expect(matcher.candidates(for: "repo website ").map(\.key) == [
+            "repo website",
+            "repo website scripts",
+            "repo website README.md"
         ])
-        #expect(matcher.candidates(for: "repo lyc").map(\.key) == ["repo lyceum", "repo lyceum-explainers"])
-        #expect(matcher.candidates(for: "repo lyceum ").dropFirst().first?.completion == "repo lyceum scripts ")
+        #expect(matcher.candidates(for: "repo web").map(\.key) == ["repo website", "repo website-archive"])
+        #expect(matcher.candidates(for: "repo website ").dropFirst().first?.completion == "repo website scripts ")
     }
 
     /// Checks that Tab on the phrase as typed writes out the names it went through, with a space after a folder.
     @Test func tabCompletesTheNamesReached() {
         var prompt = Prompt(matcher: matcher)
-        prompt.type("repo Lyc")
+        prompt.type("repo Web")
         prompt.complete()
-        #expect(prompt.text == "repo lyceum ")
-        prompt.type("repo lyc read")
+        #expect(prompt.text == "repo website ")
+        prompt.type("repo web read")
         prompt.complete()
-        #expect(prompt.text == "repo lyceum README.md")
+        #expect(prompt.text == "repo website README.md")
     }
 
     /// Checks that a file you've opened outranks the folders beside it, which otherwise come first.
     @Test func useOutranksFoldersFirst() {
-        let usage = Usage(counts: ["repo lyceum README.md": 2])
-        let rows = Matcher(resolver: resolver, usage: usage).candidates(for: "repo lyceum ")
-        #expect(rows.map(\.key) == ["repo lyceum", "repo lyceum README.md", "repo lyceum scripts"])
+        let usage = Usage(counts: ["repo website README.md": 2])
+        let rows = Matcher(resolver: resolver, usage: usage).candidates(for: "repo website ")
+        #expect(rows.map(\.key) == ["repo website", "repo website README.md", "repo website scripts"])
     }
 
     /// Checks that an alias for a folder lists what's inside it, keyed by the alias.
     @Test func aliasesListWhatsInside() {
-        let rows = matcher.candidates(for: "ly ")
-        #expect(rows.map(\.key) == ["ly", "ly scripts", "ly README.md"])
-        #expect(rows.first?.title == "Repositories · lyceum")
+        let rows = matcher.candidates(for: "ws ")
+        #expect(rows.map(\.key) == ["ws", "ws scripts", "ws README.md"])
+        #expect(rows.first?.title == "Repositories · website")
     }
 
     /// A matcher for that verb, listing three rows as the panel does.

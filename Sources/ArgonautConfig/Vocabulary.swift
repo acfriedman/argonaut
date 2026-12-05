@@ -128,10 +128,10 @@ func isKey(_ text: String) -> Bool {
     }
 }
 
-/// A short key that stands for a phrase: `spkg` for `repo SwiftLucid Package.swift`.
+/// A short key that stands for a phrase: `spkg` for `repo api Package.swift`.
 ///
 /// Typed as a phrase's first word, it expands to its phrase, and any words after it follow, so `rl scripts`
-/// with `rl` for `repo lyceum` runs `repo lyceum scripts`.
+/// with `rl` for `repo website` runs `repo website scripts`.
 public struct Alias: Sendable, Hashable {
     /// The key typed for it.
     public let key: String

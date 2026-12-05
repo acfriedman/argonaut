@@ -51,7 +51,7 @@ public struct Usage: Sendable, Hashable, Codable {
     }
 
     /// The phrases with a word starting with each typed word, in order, most used first, which finds
-    /// `ff gh SwiftLucid` from `swiftl`.
+    /// `ff gh website` from `webs`.
     ///
     /// - Parameter text: The text as typed.
     /// - Returns: Each such phrase with its count; ties are alphabetical. With nothing typed, none.

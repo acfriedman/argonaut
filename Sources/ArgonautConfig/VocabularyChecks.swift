@@ -65,7 +65,7 @@ extension VocabularyReader {
                   !phrase.trimmingCharacters(in: .whitespaces).isEmpty else {
                 report(
                     .error,
-                    "Alias `\(alias.key)` must be a phrase, as in `\(alias.key) = \"repo lyceum\"`.",
+                    "Alias `\(alias.key)` must be a phrase, as in `\(alias.key) = \"repo website\"`.",
                     at: alias.position
                 )
                 continue

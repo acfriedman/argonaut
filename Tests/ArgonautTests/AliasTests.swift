@@ -54,13 +54,13 @@ struct AliasTests {
 
     /// Checks that a new alias goes under an existing `[aliases]` table, and other lines stay as they were.
     @Test func addsUnderAnExistingTable() {
-        let source = "# mine\n[aliases]\nrl = \"repo lyceum\"\n\n[sites]\nte = { url = \"x\" }\n"
-        let updated = Vocabulary.addingAlias("spkg", for: "repo SwiftLucid Package.swift", to: source)
+        let source = "# mine\n[aliases]\nrl = \"repo website\"\n\n[sites]\nte = { url = \"x\" }\n"
+        let updated = Vocabulary.addingAlias("spkg", for: "repo api Package.swift", to: source)
         #expect(updated == """
         # mine
         [aliases]
-        rl = "repo lyceum"
-        spkg = "repo SwiftLucid Package.swift"
+        rl = "repo website"
+        spkg = "repo api Package.swift"
 
         [sites]
         te = { url = "x" }
