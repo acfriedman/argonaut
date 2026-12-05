@@ -1,28 +1,122 @@
 # Argonaut
 
-A keyboard launcher for macOS whose phrases live in a text file you keep in git. Press a hotkey, type
-`ff te china trade`, press Return, and Firefox opens The Economist's search for "china trade". Verbs (`ff`)
-say how to open, targets (`te`) say what, and any verb combines with any target it fits. A team can share
-a file of its own.
+A keyboard launcher for macOS whose phrases live in a text file you keep in git. Press ⌥Space, type
+`ff te china trade`, press Return, and Firefox opens The Economist's search for "china trade".
 
-The language, the CLI, and the menu bar panel work; sharing a team's file is next. [The spec](docs/Spec.md)
-describes the language and where it's going.
+## Why
 
-## Try it
+Spotlight, Raycast and Alfred can each learn a phrase like `ff te china trade`, but the phrase lives
+inside the launcher, one entry at a time: a Quicklink for every site in every browser. Argonaut's phrases
+are a small language instead.
+
+- **Verbs times targets.** A verb (`ff`) says how to open something, and a target (`te`) says what to
+  open. Any verb combines with any target the verb fits, so ten verbs and fifty sites take sixty entries,
+  not five hundred.
+- **A file, not settings.** The phrases file is plain TOML, so the file is reviewed, diffed, shared and
+  checked in CI like code. Save the file and the panel picks up the change.
+- **Same keystrokes, same result.** An exact phrase always opens the same thing. Fuzzy matching helps you
+  find a phrase but never changes what an exact phrase does.
+- **No permissions to grant.** The hotkey needs no Accessibility access, and the panel hands the keyboard
+  back to the app you were in.
+
+## A phrases file
+
+```toml
+[verbs.ff]
+title = "Firefox"
+takes = "sites"
+open  = "{url}"
+query = "{search}"
+with  = "Firefox"
+
+[verbs.go]
+title   = "Open"
+takes   = "sites"
+open    = "{url}"
+query   = "{search}"
+default = true  # so a site typed alone, like `gh`, opens in the default browser
+
+[verbs.repo]
+title = "Repositories"
+open  = "~/Repositories"
+query = "~/Repositories/{q}"
+
+[sites]
+gh = { title = "GitHub", url = "https://github.com", search = "https://github.com/search?q={q}" }
+te = { title = "The Economist", url = "https://www.economist.com", search = "https://www.economist.com/search?q={q}" }
+
+[aliases]
+web = "repo website"
+```
+
+With that file:
+
+| Type, then Return | Opens |
+| --- | --- |
+| `ff te china trade` | The Economist's search for "china trade", in Firefox |
+| `gh` | GitHub in the default browser, since `go` is the default verb for sites |
+| `go gh swiftui` | GitHub's search for "swiftui" |
+| `ff` | Firefox |
+| `repo web scr` | `~/Repositories/website/scripts`: each word goes one folder deeper, and a word can be the start of a name |
+| `web scripts` | the same folder, since the alias `web` stands for `repo website` |
+
+[The spec](docs/Spec.md) covers every key, the templates, and how a phrase resolves.
+
+## The panel
+
+- **Rows predict.** Argonaut tallies the phrases you run, on your Mac only, and lists first the most-used
+  phrases that continue what you typed.
+- **Tab completes** the highlighted row, folder names included.
+- **⌘S saves an alias.** The highlighted row's phrase gets a short key, written into the phrases file.
+- **⌘E opens the phrases file.**
+- **A typo never empties the file.** A file that doesn't parse keeps the last version that did, a bad
+  entry is left out while the rest loads, and a banner under the rows names each problem's line and column.
+
+## Get started
+
+Argonaut needs macOS 14 or later and Swift 6 (Xcode 16 or later). No release is published yet, so build
+Argonaut from source:
 
 ```bash
+git clone https://github.com/acfriedman/argonaut.git
+cd argonaut
 make install
 ```
 
-That builds `Argonaut.app`, puts it in `~/Applications`, and starts it; turn on Settings → Open at login
-to keep it in the menu bar after a restart. `make run` runs it from the build folder instead, and
-`make help` lists the rest. The first launch writes a starter file to `~/.config/argonaut/argonaut.toml`. Press ⌥Space, type
-`go te`, and press Return. Save the file and the panel picks up the change. From a terminal:
+`make install` builds `Argonaut.app`, signs the app with the first code-signing identity in your keychain
+(or ad hoc, for your Mac only, when the keychain has none), copies the app into `~/Applications`, and
+starts the app. The first launch writes a starter phrases file to `~/.config/argonaut/argonaut.toml`.
 
-```bash
-swift run argonaut check
-swift run argonaut resolve go te china trade
-```
+1. Press ⌥Space, type `te`, and press Return. The Economist opens.
+2. Press ⌥Space, then ⌘E, and add a site or a verb to the phrases file.
+3. Turn on Settings → Open at login to keep Argonaut in the menu bar after a restart. Settings also
+   changes the hotkey and where the phrases file lives.
+
+`make help` lists the other targets.
+
+## The command line
+
+The `argonaut` command is built from the same code as the app, so the same phrases work in a terminal and
+in scripts. From the checkout, run a command with `swift run argonaut check`.
+
+| Command | Does |
+| --- | --- |
+| `argonaut check [file]` | prints the file's problems in compiler format, and exits non-zero on errors, so CI can hold a shared file to the rules |
+| `argonaut resolve <phrase…>` | prints what a phrase opens, without opening anything |
+| `argonaut run <phrase…>` | opens what a phrase resolves to |
+| `argonaut list [verb]` | prints the verbs, or the targets one verb takes |
+
+## Status
+
+Argonaut is in daily use but has no release yet. Sharing comes next: a team keeps dashboards, services
+and runbooks in a team phrases file, checks the file in CI, and each person includes the team file from a
+personal file. A shared file will open web pages only; commands and local paths will come from files you
+trust.
+
+## The name
+
+The Argonauts were a crew sharing one ship, as a team shares one phrases file. An argonaut is also an
+octopus that builds a paper-thin shell. And the name hides *argot*, a group's own words.
 
 ## Development
 
@@ -32,10 +126,11 @@ Enable the commit hook once per clone:
 git config core.hooksPath .githooks
 ```
 
-It reorders with SwiftStepdown and formats with SwiftFormat, then lints with SwiftLint and SwiftLucid,
-and checks with SwiftWhy that the branch's story, at `.swiftwhy/changes/<branch>.md`, gives a reason for
-every change. SwiftLint and SwiftFormat come from Homebrew; SwiftLucid, SwiftStepdown and SwiftWhy are
-pinned in `BuildTools`. `make lint` runs the same checks over every file.
+The hook orders declarations with SwiftStepdown, formats with SwiftFormat, lints with SwiftLint and
+SwiftLucid, and checks with SwiftWhy that the branch's story, at `.swiftwhy/changes/<branch>.md`, gives a
+reason for every changed declaration. SwiftLint and SwiftFormat come from Homebrew; SwiftLucid,
+SwiftStepdown and SwiftWhy are pinned in `BuildTools`. `make test` runs the tests, and `make lint` runs the
+hook's checks over every file.
 
 ## License
 
