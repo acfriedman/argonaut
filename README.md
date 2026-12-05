@@ -113,11 +113,6 @@ and runbooks in a team phrases file, checks the file in CI, and each person incl
 personal file. A shared file will open web pages only; commands and local paths will come from files you
 trust.
 
-## The name
-
-The Argonauts were a crew sharing one ship, as a team shares one phrases file. An argonaut is also an
-octopus that builds a paper-thin shell. And the name hides *argot*, a group's own words.
-
 ## Development
 
 Enable the commit hook once per clone:
