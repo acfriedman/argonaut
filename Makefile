@@ -1,16 +1,16 @@
-# Builds, checks, and installs Shorthand. `make install` is the everyday one: it builds Shorthand.app,
+# Builds, checks, and installs Argonaut. `make install` is the everyday one: it builds Argonaut.app,
 # signs it, puts it in ~/Applications, and restarts it, so Settings → Open at login can keep it running.
 # Run `make help` for the rest.
 
 VERSION      ?= 0.1.0
-BUNDLE_ID    := io.github.acfriedman.Shorthand
+BUNDLE_ID    := io.github.acfriedman.Argonaut
 INSTALL_DIR  ?= $(HOME)/Applications
 # The first code-signing identity in the keychain, so macOS sees each rebuild as the same app and keeps
 # its login item. With none, the app is signed ad hoc and runs on this Mac only.
 FOUND_IDENTITY := $(shell security find-identity -v -p codesigning 2>/dev/null | awk 'NR == 1 && NF > 2 { print $$2 }')
 SIGN_IDENTITY ?= $(or $(FOUND_IDENTITY),-)
 
-APP          := build/Shorthand.app
+APP          := build/Argonaut.app
 BIN_DIR       = $(shell swift build -c release --show-bin-path)
 BUILD_NUMBER  = $(shell git rev-list --count HEAD)
 TOOLS        := swift run --quiet -c release --package-path BuildTools
@@ -31,11 +31,11 @@ lint: ## Check every file the way the commit hook checks staged ones, and the br
 	$(TOOLS) swiftlucid --include-tests .
 	$(TOOLS) swiftwhy check Sources
 
-app: ## Build and sign build/Shorthand.app.
-	swift build -c release --product ShorthandApp
+app: ## Build and sign build/Argonaut.app.
+	swift build -c release --product ArgonautApp
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS
-	cp $(BIN_DIR)/ShorthandApp $(APP)/Contents/MacOS/Shorthand
+	cp $(BIN_DIR)/ArgonautApp $(APP)/Contents/MacOS/Argonaut
 	cp Support/Info.plist $(APP)/Contents/Info.plist
 	plutil -replace CFBundleShortVersionString -string $(VERSION) $(APP)/Contents/Info.plist
 	plutil -replace CFBundleVersion -string $(BUILD_NUMBER) $(APP)/Contents/Info.plist
@@ -44,24 +44,24 @@ app: ## Build and sign build/Shorthand.app.
 
 install: app ## Install the app to ~/Applications and restart it.
 	@# Settings saved while the app ran unbundled move to its bundle identifier once.
-	@if defaults read ShorthandApp >/dev/null 2>&1 && ! defaults read $(BUNDLE_ID) >/dev/null 2>&1; then \
-		defaults export ShorthandApp - | defaults import $(BUNDLE_ID) -; \
-		echo "Moved settings from ShorthandApp to $(BUNDLE_ID)"; \
+	@if defaults read ArgonautApp >/dev/null 2>&1 && ! defaults read $(BUNDLE_ID) >/dev/null 2>&1; then \
+		defaults export ArgonautApp - | defaults import $(BUNDLE_ID) -; \
+		echo "Moved settings from ArgonautApp to $(BUNDLE_ID)"; \
 	fi
-	@pkill -x Shorthand || true
-	@pkill -x ShorthandApp || true
+	@pkill -x Argonaut || true
+	@pkill -x ArgonautApp || true
 	mkdir -p $(INSTALL_DIR)
-	rm -rf $(INSTALL_DIR)/Shorthand.app
+	rm -rf $(INSTALL_DIR)/Argonaut.app
 	cp -R $(APP) $(INSTALL_DIR)/
-	open $(INSTALL_DIR)/Shorthand.app
-	@echo "Installed to $(INSTALL_DIR)/Shorthand.app"
+	open $(INSTALL_DIR)/Argonaut.app
+	@echo "Installed to $(INSTALL_DIR)/Argonaut.app"
 
 uninstall: ## Quit the app and remove it from ~/Applications.
-	@pkill -x Shorthand || true
-	rm -rf $(INSTALL_DIR)/Shorthand.app
+	@pkill -x Argonaut || true
+	rm -rf $(INSTALL_DIR)/Argonaut.app
 
 run: ## Run the app from the build folder while developing.
-	swift run ShorthandApp
+	swift run ArgonautApp
 
 clean: ## Remove build products.
 	swift package clean

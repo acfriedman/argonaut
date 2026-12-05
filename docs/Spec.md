@@ -1,18 +1,18 @@
-# Shorthand spec
+# Argonaut spec
 
 2026-11-29. The first two [milestones](#milestones), the language with its CLI and the panel, are built,
 and so are milestone 3's app bundle and launch at login; includes with trust are next.
 
 ## What it is
 
-Shorthand is a keyboard launcher for macOS. Press a hotkey, type `ff te china trade`, press Return, and
+Argonaut is a keyboard launcher for macOS. Press a hotkey, type `ff te china trade`, press Return, and
 Firefox opens The Economist's search for "china trade". Every phrase comes from a plain-text file you keep
 in git, and a team can keep a file of its own that everyone includes.
 
 ## Why
 
 Spotlight, Raycast and Alfred can each be taught a phrase like that, but the phrases live inside the app:
-one Shortcut per verb in Spotlight, one Quicklink per site and browser in Raycast. Shorthand's phrases are a
+one Shortcut per verb in Spotlight, one Quicklink per site and browser in Raycast. Argonaut's phrases are a
 small language instead. Verbs say how to open something, targets say what to open, and any verb combines
 with any target it fits, so ten verbs and fifty sites take sixty entries, not five hundred. Because the
 language lives in a file, it is reviewed, diffed, shared and checked in CI like code.
@@ -49,18 +49,18 @@ A target typed on its own (`te`) runs its collection's default verb, if it has o
 
 ### The file
 
-The personal file is `~/.config/shorthand/shorthand.toml`, where a dotfiles repo can link it into place;
-Settings can point elsewhere, and `$SHORTHAND_CONFIG` overrides both. The app writes a starter file there on
+The personal file is `~/.config/argonaut/argonaut.toml`, where a dotfiles repo can link it into place;
+Settings can point elsewhere, and `$ARGONAUT_CONFIG` overrides both. The app writes a starter file there on
 first launch. The top-level `include`, `verbs`, and `aliases` keys are reserved; every other top-level table is a
 collection of targets.
 
-It is [TOML](https://toml.io), read by Shorthand's own reader so every key knows its line and column. It
+It is [TOML](https://toml.io), read by Argonaut's own reader so every key knows its line and column. It
 reads the parts a phrases file uses: comments, strings in all four forms, `true` and `false`, arrays,
 `[tables]`, and inline tables, which may span lines. Numbers, dates, and `[[arrays of tables]]` are errors.
 
 ```toml
 include = [
-  { path = "~/src/team-shorthand/shorthand.toml" }
+  { path = "~/src/team-argonaut/argonaut.toml" }
 ]
 
 [verbs.ff]
@@ -127,7 +127,7 @@ A verb has `open`, `query` or both, or else `run`.
 ### Targets
 
 A target is a table of string fields. `title` is the name the panel shows; every other field is whatever
-its collection's verbs use. Collections have no schema of their own: `shorthand check` reports a target
+its collection's verbs use. Collections have no schema of their own: `argonaut check` reports a target
 missing a field that one of its verbs' `open` templates needs.
 
 Verb and target keys are lowercase letters, digits, `-` and `_`. Typed keys match case-insensitively; the
@@ -154,7 +154,7 @@ query keeps its case.
    needs, `open` is used, and the panel says the query was left out.
 4. Without a query, `open` is used. A verb with only `query` asks for one.
 
-A key that is both a verb and a default verb's target resolves as the verb, and `shorthand check` warns
+A key that is both a verb and a default verb's target resolves as the verb, and `argonaut check` warns
 about it.
 
 ### Going through folders
@@ -176,7 +176,7 @@ An alias is a short key for a whole phrase, under `[aliases]`:
 ```toml
 [aliases]
 lyceum = "repo lyceum"
-spkg   = "repo Shorthand Package.swift"
+spkg   = "repo Argonaut Package.swift"
 ```
 
 Typed as a phrase's first word, an alias expands to its phrase, and any words after it follow, so `lyceum
@@ -218,7 +218,7 @@ Each row is one line: a title on the leading side, and the phrase that runs it o
 a menu's shortcuts, so a long phrase never moves a title. A phrase's title names the verb when it was
 typed, then the target and query, as in `Firefox · GitHub · gloss`; a target typed on its own, which runs
 its default verb, is just `GitHub`. Counts, URLs, and notes stay out of the row. A banner under the list
-shows errors in the files; warnings stay in the menu and `shorthand check`.
+shows errors in the files; warnings stay in the menu and `argonaut check`.
 
 The rows follow the part of the phrase being typed:
 
@@ -229,7 +229,7 @@ The rows follow the part of the phrase being typed:
 ### Predictions
 
 The app tallies each phrase that runs from the panel, kept on this Mac in
-`~/Library/Application Support/Shorthand/usage.json` (or `$SHORTHAND_USAGE`) and never in the phrases
+`~/Library/Application Support/Argonaut/usage.json` (or `$ARGONAUT_USAGE`) and never in the phrases
 file. The rows lead with the phrases that continue what's typed, most used first:
 opened fresh, the four phrases run most; after `ff `, what ran most after `ff`; after `ff gh `, the repos
 opened most with it. The rows from the vocabulary follow, also ordered by how often they led to a run.
@@ -267,7 +267,7 @@ keystroke; a vocabulary of hundreds of entries needs no indexing.
 
 ## Problems
 
-Shorthand watches every file it loaded and reloads on save. A file that doesn't parse keeps its last
+Argonaut watches every file it loaded and reloads on save. A file that doesn't parse keeps its last
 version that did, so a typo never empties the vocabulary. A bad entry (an unknown key, a verb that takes a
 collection nobody defines, a key with spaces) is left out and the rest loads. Every problem names its
 file, line and column, shows in the panel's banner, and marks the menu bar icon. Unknown keys are errors,
@@ -293,22 +293,22 @@ so a misspelled key can't quietly do nothing.
 
 ## The CLI
 
-`shorthand` is built from the same modules as the app.
+`argonaut` is built from the same modules as the app.
 
 | Command | Does |
 | --- | --- |
-| `shorthand check [file]` | loads a file and its includes and prints problems in compiler format; exits non-zero on errors |
-| `shorthand resolve <phrase…>` | prints what a phrase opens, without opening it |
-| `shorthand run <phrase…>` | opens it, so the same phrases work in a terminal and in scripts |
-| `shorthand list [verb]` | prints the verbs, or the targets a verb takes |
+| `argonaut check [file]` | loads a file and its includes and prints problems in compiler format; exits non-zero on errors |
+| `argonaut resolve <phrase…>` | prints what a phrase opens, without opening it |
+| `argonaut run <phrase…>` | opens it, so the same phrases work in a terminal and in scripts |
+| `argonaut list [verb]` | prints the verbs, or the targets a verb takes |
 
 `check` is what a team repo runs in CI and in its hooks. `run` also keeps Spotlight open as an entry
-point: one Shortcut with a Quick Key that passes its text to `shorthand run` covers every verb.
+point: one Shortcut with a Quick Key that passes its text to `argonaut run` covers every verb.
 
 ## Sharing
 
-A team keeps a repo with its own `shorthand.toml` of dashboards, services, runbooks and repos on GitHub,
-and runs `shorthand check` on it in CI. Each person includes it from their personal file and adds or
+A team keeps a repo with its own `argonaut.toml` of dashboards, services, runbooks and repos on GitHub,
+and runs `argonaut check` on it in CI. Each person includes it from their personal file and adds or
 overrides entries there. Paths differ from machine to machine, so team files keep to URLs, and local
 checkouts belong in personal files.
 
@@ -319,25 +319,25 @@ ones above it, and each has a `README.md` as its page:
 
 | Module | Holds |
 | --- | --- |
-| `ShorthandConfig` | reads the files and their includes into a `Vocabulary` of verbs and targets, with each one's trust and the problems found |
-| `ShorthandMatch` | turns typed text and a `Vocabulary` into ranked `Candidate`s, each carrying the `Action` it resolves to; no AppKit |
-| `ShorthandLaunch` | performs an `Action`: opens a URL or path in an app, or runs a command |
-| `ShorthandApp` | the SwiftUI app: menu bar, panel, hotkey, settings, file watching |
-| `shorthand` | the CLI |
-| `ShorthandTests` | Swift Testing; the language is tested without any UI |
+| `ArgonautConfig` | reads the files and their includes into a `Vocabulary` of verbs and targets, with each one's trust and the problems found |
+| `ArgonautMatch` | turns typed text and a `Vocabulary` into ranked `Candidate`s, each carrying the `Action` it resolves to; no AppKit |
+| `ArgonautLaunch` | performs an `Action`: opens a URL or path in an app, or runs a command |
+| `ArgonautApp` | the SwiftUI app: menu bar, panel, hotkey, settings, file watching |
+| `argonaut` | the CLI |
+| `ArgonautTests` | Swift Testing; the language is tested without any UI |
 
-`ShorthandConfig` reads TOML itself, so every problem has a line and column and the package has no
+`ArgonautConfig` reads TOML itself, so every problem has a line and column and the package has no
 dependencies.
 
 ### Building
 
-`make run` (`swift run ShorthandApp`) while developing, and `make install` to use it day to day.
-`SHORTHAND_SNAPSHOT=<png>` makes the app write the panel to a PNG and quit, after typing `SHORTHAND_TYPE`
-and moving down `SHORTHAND_DOWN` rows, so the panel can be reviewed from a script; a snapshot doesn't take
+`make run` (`swift run ArgonautApp`) while developing, and `make install` to use it day to day.
+`ARGONAUT_SNAPSHOT=<png>` makes the app write the panel to a PNG and quit, after typing `ARGONAUT_TYPE`
+and moving down `ARGONAUT_DOWN` rows, so the panel can be reviewed from a script; a snapshot doesn't take
 the keyboard or register the hotkey.
 
-`make app` wraps a release build in `build/Shorthand.app` with `Support/Info.plist` (`LSUIElement`, bundle
-identifier `io.github.acfriedman.Shorthand`, the version from `VERSION` and a build number from the commit
+`make app` wraps a release build in `build/Argonaut.app` with `Support/Info.plist` (`LSUIElement`, bundle
+identifier `io.github.acfriedman.Argonaut`, the version from `VERSION` and a build number from the commit
 count) and signs it with the keychain's first code-signing identity and the hardened runtime, or ad hoc
 when there is none. A stable identity keeps the login item across rebuilds. `make install` copies it to
 `~/Applications` and restarts it, moving settings saved by the unbundled app to the bundle's identifier
@@ -364,11 +364,11 @@ on a release page or a Homebrew cask.
 
 ## Milestones
 
-1. **The language and the CLI** (built). `ShorthandConfig`, `ShorthandMatch`, `ShorthandLaunch` and the
+1. **The language and the CLI** (built). `ArgonautConfig`, `ArgonautMatch`, `ArgonautLaunch` and the
    four commands, with tests, so the language gets real use from a terminal before any UI exists.
 2. **The panel** (built). The menu bar app, hotkey, panel with matching and preview, live reload and
    problems.
-3. **Sharing.** Includes with trust, an example team repo that runs `shorthand check` in CI, the app
+3. **Sharing.** Includes with trust, an example team repo that runs `argonaut check` in CI, the app
    bundle (built), and launch at login (built).
 
 ## Later, maybe
@@ -381,5 +381,4 @@ on a release page or a Homebrew cask.
 
 ## Open questions
 
-- **Name.** Shorthand is a working name.
 - **License**, if it's shared beyond a team.

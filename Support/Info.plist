@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Shorthand</string>
+	<string>Argonaut</string>
 	<key>CFBundleExecutable</key>
-	<string>Shorthand</string>
+	<string>Argonaut</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.acfriedman.Shorthand</string>
+	<string>io.github.acfriedman.Argonaut</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Shorthand</string>
+	<string>Argonaut</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

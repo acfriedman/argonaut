@@ -1,4 +1,4 @@
-# Shorthand
+# Argonaut
 
 A keyboard launcher for macOS whose phrases live in a text file you keep in git. Press a hotkey, type
 `ff te china trade`, press Return, and Firefox opens The Economist's search for "china trade". Verbs (`ff`)
@@ -14,14 +14,14 @@ describes the language and where it's going.
 make install
 ```
 
-That builds `Shorthand.app`, puts it in `~/Applications`, and starts it; turn on Settings → Open at login
+That builds `Argonaut.app`, puts it in `~/Applications`, and starts it; turn on Settings → Open at login
 to keep it in the menu bar after a restart. `make run` runs it from the build folder instead, and
-`make help` lists the rest. The first launch writes a starter file to `~/.config/shorthand/shorthand.toml`. Press ⌥Space, type
+`make help` lists the rest. The first launch writes a starter file to `~/.config/argonaut/argonaut.toml`. Press ⌥Space, type
 `go te`, and press Return. Save the file and the panel picks up the change. From a terminal:
 
 ```bash
-swift run shorthand check
-swift run shorthand resolve go te china trade
+swift run argonaut check
+swift run argonaut resolve go te china trade
 ```
 
 ## Development
