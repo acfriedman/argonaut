@@ -10,7 +10,7 @@ final class AppModel {
     let library: Library
 
     /// The panel's state.
-    let panel: PanelModel
+    let panel: PanelViewModel
 
     /// Whether the app opens at login.
     let loginItem = LoginItem()
@@ -31,7 +31,7 @@ final class AppModel {
     init() {
         let library = Library(file: Library.chosenFile)
         self.library = library
-        panel = PanelModel(library: library)
+        panel = PanelViewModel(library: library)
         hotKey = HotKeyChoice.saved
         library.onReload = { [weak self] in
             self?.panel.vocabularyChanged()

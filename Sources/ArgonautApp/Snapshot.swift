@@ -37,15 +37,15 @@ struct Snapshot {
     ///   - controller: The panel's window.
     ///   - panel: The panel's state.
     @MainActor
-    func take(of controller: PanelController, panel: PanelModel) {
+    func take(of controller: PanelController, panel: PanelViewModel) {
         controller.show(takingKeyboard: false)
-        panel.type(typed)
+        panel.didType(typed)
         for _ in 0 ..< moves {
-            _ = panel.handle(.moveDown)
+            panel.didPressDown()
         }
         if let shortcut {
-            panel.startNaming()
-            panel.typeShortcut(shortcut)
+            panel.didPressNameShortcut()
+            panel.didTypeShortcut(shortcut)
         }
         Task {
             try? await Task.sleep(for: .seconds(1))
