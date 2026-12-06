@@ -56,7 +56,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let panel: LauncherPanel
 
     /// The panel's state.
-    private let model: PanelModel
+    private let model: PanelViewModel
 
     /// The SwiftUI content.
     private let hosting: NSHostingView<PanelView>
@@ -64,10 +64,10 @@ final class PanelController: NSObject, NSWindowDelegate {
     /// Makes the panel, hidden, and wires the model to it.
     ///
     /// - Parameter model: The panel's state.
-    init(model: PanelModel) {
+    init(model: PanelViewModel) {
         self.model = model
         panel = LauncherPanel(width: PanelView.width)
-        hosting = NSHostingView(rootView: PanelView(model: model))
+        hosting = NSHostingView(rootView: PanelView(viewModel: model))
         super.init()
         panel.contentView = hosting
         panel.delegate = self
@@ -97,11 +97,11 @@ final class PanelController: NSObject, NSWindowDelegate {
             "z": Selector(("undo:"))
         ]
         if key == "e" {
-            model.editSource()
+            model.didPressEditSource()
             return true
         }
         if key == "s" {
-            model.startNaming()
+            model.didPressNameShortcut()
             return true
         }
         guard let action = editing[key] else { return false }

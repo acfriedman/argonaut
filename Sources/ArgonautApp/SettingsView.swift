@@ -4,33 +4,37 @@ import UniformTypeIdentifiers
 
 /// Settings: which phrases file to read, which hotkey opens the panel, and whether the app opens at login.
 struct SettingsView: View {
-    /// The app's state.
-    let model: AppModel
+    /// Settings' behavior, which holds what Settings shows and decides what each choice does.
+    let viewModel: SettingsViewModel
 
     var body: some View {
+        let state = viewModel.state
         Form {
             Section("Phrases file") {
-                Text((model.library.file.path as NSString).abbreviatingWithTildeInPath)
+                Text(state.filePath)
                     .textSelection(.enabled)
                     .truncationMode(.middle)
                 HStack {
-                    Button("Choose…", action: chooseFile)
+                    Button("Choose…") { chooseFile(from: state.fileFolder) }
                     Button("Show in Finder") {
-                        NSWorkspace.shared.activateFileViewerSelecting([model.library.file])
+                        viewModel.didTapShowInFinder()
                     }
                     Button("Use Standard File") {
-                        model.library.choose(nil)
+                        viewModel.didTapUseStandardFile()
                     }
-                    .disabled(model.library.isStandardFile)
+                    .disabled(state.isStandardFile)
                 }
             }
             Section("Hotkey") {
-                Picker("Open Argonaut with", selection: Binding(get: { model.hotKey }, set: { model.choose($0) })) {
-                    ForEach(HotKeyChoice.allCases) { choice in
-                        Text(choice.label).tag(choice)
+                Picker(
+                    "Open Argonaut with",
+                    selection: Binding(get: { state.hotKey }, set: { viewModel.didChooseHotKey($0) })
+                ) {
+                    ForEach(state.hotKeyOptions) { option in
+                        Text(option.label).tag(option.id)
                     }
                 }
-                if model.hotKey == .commandSpace {
+                if state.showsSpotlightNote {
                     // macOS gives a system shortcut its keys without telling the app that registered them too.
                     Text(
                         "Spotlight keeps ⌘Space unless you turn off Show Spotlight search in System Settings → "
@@ -39,7 +43,7 @@ struct SettingsView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 }
-                if let problem = model.hotKeyProblem {
+                if let problem = state.hotKeyProblem {
                     Text(problem)
                         .foregroundStyle(.red)
                 }
@@ -47,10 +51,10 @@ struct SettingsView: View {
             Section("Startup") {
                 Toggle(
                     "Open at login",
-                    isOn: Binding(get: { model.loginItem.isEnabled }, set: { model.loginItem.set($0) })
+                    isOn: Binding(get: { state.opensAtLogin }, set: { viewModel.didToggleOpenAtLogin($0) })
                 )
-                .disabled(!model.loginItem.isAvailable)
-                if let note = model.loginItem.note {
+                .disabled(!state.canOpenAtLogin)
+                if let note = state.loginNote {
                     Text(note)
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -60,18 +64,19 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 480)
         .onAppear {
-            // The user may have changed it in System Settings since Settings was last open.
-            model.loginItem.refresh()
+            viewModel.didAppear()
         }
     }
 
-    /// Asks for a phrases file and switches to it.
-    private func chooseFile() {
+    /// Asks for a phrases file and hands the choice to the view model.
+    ///
+    /// - Parameter folder: The folder the panel opens in.
+    private func chooseFile(from folder: URL) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "toml") ?? .plainText]
-        panel.directoryURL = model.library.file.deletingLastPathComponent()
+        panel.directoryURL = folder
         panel.prompt = "Use"
         guard panel.runModal() == .OK, let file = panel.url else { return }
-        model.library.choose(file)
+        viewModel.didChooseFile(file)
     }
 }

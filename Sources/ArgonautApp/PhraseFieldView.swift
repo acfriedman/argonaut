@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The panel's text field, an `NSTextField` so the arrow keys, Tab, Return, and Escape reach the panel
 /// before the field editor acts on them, which a SwiftUI `TextField` doesn't reliably allow.
-struct PhraseField: NSViewRepresentable {
+struct PhraseFieldView: NSViewRepresentable {
     /// The text, which the field reports as it changes.
     let text: String
 
@@ -13,8 +13,20 @@ struct PhraseField: NSViewRepresentable {
     /// Takes the field's new text.
     let onType: (String) -> Void
 
-    /// Takes a key the field passes on, returning whether it was handled.
-    let onCommand: (PhraseCommand) -> Bool
+    /// Called for ↑, which moves the highlight up.
+    let onUp: () -> Void
+
+    /// Called for ↓, which moves the highlight down.
+    let onDown: () -> Void
+
+    /// Called for Tab, which completes the highlighted row.
+    let onTab: () -> Void
+
+    /// Called for Return, which runs the highlighted row.
+    let onReturn: () -> Void
+
+    /// Called for Escape, which clears the text, then closes the panel.
+    let onEscape: () -> Void
 
     /// Makes the field, without a border or background so the panel draws them.
     ///
@@ -68,7 +80,7 @@ struct PhraseField: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, NSTextFieldDelegate {
         /// The field as SwiftUI last described it.
-        var parent: PhraseField
+        var parent: PhraseFieldView
 
         /// The focus request last acted on.
         var focusRequest = 0
@@ -76,7 +88,7 @@ struct PhraseField: NSViewRepresentable {
         /// Makes the delegate.
         ///
         /// - Parameter parent: The field as SwiftUI describes it.
-        init(parent: PhraseField) {
+        init(parent: PhraseFieldView) {
             self.parent = parent
         }
 
@@ -94,16 +106,18 @@ struct PhraseField: NSViewRepresentable {
         ///   - _: The field.
         ///   - textView: The field editor.
         ///   - selector: The command the key maps to.
-        /// - Returns: `true` when the panel handled the key.
+        /// - Returns: `true` for the panel's keys, which the panel handles, and `false` for the rest.
         func control(_: NSControl, textView _: NSTextView, doCommandBy selector: Selector) -> Bool {
-            switch selector {
-            case #selector(NSResponder.moveUp(_:)): parent.onCommand(.moveUp)
-            case #selector(NSResponder.moveDown(_:)): parent.onCommand(.moveDown)
-            case #selector(NSResponder.insertTab(_:)): parent.onCommand(.complete)
-            case #selector(NSResponder.insertNewline(_:)): parent.onCommand(.submit)
-            case #selector(NSResponder.cancelOperation(_:)): parent.onCommand(.cancel)
-            default: false
-            }
+            let handlers: [Selector: () -> Void] = [
+                #selector(NSResponder.moveUp(_:)): parent.onUp,
+                #selector(NSResponder.moveDown(_:)): parent.onDown,
+                #selector(NSResponder.insertTab(_:)): parent.onTab,
+                #selector(NSResponder.insertNewline(_:)): parent.onReturn,
+                #selector(NSResponder.cancelOperation(_:)): parent.onEscape
+            ]
+            guard let handler = handlers[selector] else { return false }
+            handler()
+            return true
         }
     }
 }
