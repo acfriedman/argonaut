@@ -4,7 +4,7 @@ The app's views now see only view state and talk only to their view model, which
 
 ## ArgonautApp
 
-The panel, the menu bar, and Settings each have a view model and a view state, and each view is named for its role. The views no longer read ``Library``, `AppModel`, ``LoginItem``, or the matcher's types, nor use `NSWorkspace`; nothing a person sees changed.
+The panel, the menu bar, and Settings each have a view model and a view state, and each view is named for its role. The views no longer read ``Library``, `AppModel`, ``LoginItem``, or the matcher's types, nor use `NSWorkspace`; nothing a person sees changed. The files now sit in folders that follow the UI, `Panel/`, `Menu/` and `Settings/`, each holding its views beside their view model and view state.
 
 Changes ``AppModel``, ``ArgonautApp``, ``AppDelegate``, ``MenuBarLabelView``, ``MenuContentView``, ``MenuViewModel``, ``MenuViewState``, ``MenuViewState/Problem``, ``PanelController``, ``PanelView``, ``CandidateRowView``, ``PanelViewModel``, ``prose(_:)``, ``PanelViewState``, ``PanelViewState/Row``, ``PhraseFieldView``, ``PhraseFieldView/Coordinator``, ``SettingsView``, ``SettingsViewModel``, ``SettingsViewState``, ``SettingsViewState/HotKeyOption``, ``Snapshot``, ``MenuBarLabel``, ``MenuContent``, ``PhraseCommand``, ``PanelModel``, ``CandidateRow``, ``PhraseField``, ``PhraseField/Coordinator``.
 
