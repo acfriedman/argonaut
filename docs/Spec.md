@@ -1,7 +1,7 @@
 # Argonaut spec
 
-2026-11-29. The first two [milestones](#milestones), the language with its CLI and the panel, are built,
-and so are milestone 3's app bundle and launch at login; includes with trust are next.
+2026-12-06. The first two [milestones](#milestones), the language with its CLI and the panel, are built,
+and so are milestone 3's includes with trust, app bundle, and launch at login; an example team repo is next.
 
 ## What it is
 
@@ -190,26 +190,34 @@ other line as it was, and Escape cancels. A phrase that starts with an alias is 
 
 ### Includes and trust
 
-Not built yet: until milestone 3, `include` is reported as an error and ignored.
+`include` lists other files, each a table with a `path` and an optional `trust`. A path is absolute,
+starts with `~`, or is relative to the folder of the file that includes it, as that file is named, without
+following a link to it. Included files may include others; a cycle is an error at the include that closes
+it. A file that can't be read is an error at its include, and the rest still loads, so a personal file
+works before the team repo is cloned. Every included file is watched for saves, like the personal file.
 
-`include` lists other files, each a table with a `path` and an optional `trust`. Paths are relative to the
-file that includes them, and included files may include others; a cycle is an error.
-
-Included files load first, in order, and the including file last. A later verb with the same key, or a
-later target with the same collection and key, replaces the earlier one whole; fields don't merge, so
-what you see in one place is the whole entry.
+Included files load first, in order, and the including file last. A later verb with the same key, a later
+target with the same collection and key, or a later alias with the same key replaces the earlier one
+whole, in the earlier one's place; fields don't merge, so what you see in one place is the whole entry. A
+verb can take a collection from another file, and rules that span files, such as one `default` verb per
+collection, are checked once every file is merged.
 
 Each file has a trust:
 
 | `trust` | Its verbs and targets may |
 | --- | --- |
-| `"web"` | open `http` and `https` URLs only. The default for includes |
-| `"full"` | do anything: paths, other URL schemes, `run`. Always the personal file's trust |
+| `"web"` | open `http` and `https` URLs only, in the default browser or an app `with` names by name or bundle identifier. The default for includes |
+| `"full"` | do anything: paths, other URL schemes, apps by path, `run`. Always the personal file's trust |
+
+A file can't give more trust than it has, so a `web` file's includes are `web` whatever they ask for, with
+a warning at the include.
 
 A resolved action is held to the lowest trust among the files it came from, so a personal `ed` verb
 opening a team file's `path` is held to the team file's trust. Opening a path can launch an app or run a
-`.command` script, and a custom URL scheme can drive another app, so only web URLs are safe to take from
-a file someone else edits. Pulling a team repo can't make your machine run anything.
+`.command` script, a custom URL scheme can drive another app, and an app named by path could be one
+checked into the team repo, so only web URLs are safe to take from a file someone else edits. A phrase
+that would do more doesn't resolve, and the panel says which file held it back; a `run` verb in a `web`
+file is also a warning when the file loads. Pulling a team repo can't make your machine run anything.
 
 ## The panel
 
@@ -368,8 +376,8 @@ on a release page or a Homebrew cask.
    four commands, with tests, so the language gets real use from a terminal before any UI exists.
 2. **The panel** (built). The menu bar app, hotkey, panel with matching and preview, live reload and
    problems.
-3. **Sharing.** Includes with trust, an example team repo that runs `argonaut check` in CI, the app
-   bundle (built), and launch at login (built).
+3. **Sharing.** Includes with trust (built), an example team repo that runs `argonaut check` in CI, the
+   app bundle (built), and launch at login (built).
 
 ## Later, maybe
 

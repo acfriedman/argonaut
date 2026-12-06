@@ -136,6 +136,9 @@ public struct Resolver: Sendable {
             guard words.count > 1 else {
                 // A verb with an app, typed alone, opens the app: `ff` opens Firefox.
                 if let app = verb.app, verb.run == nil {
+                    if let refusal = refusal(of: .launch(app), verb: verb, target: nil) {
+                        return .failure(refusal)
+                    }
                     return .success(Resolution(action: .launch(app), verb: verb, target: nil, remark: nil))
                 }
                 return .failure(Unresolved(reason: "`\(verb.key)` needs a target from `\(name)`."))
@@ -170,8 +173,22 @@ public struct Resolver: Sendable {
     /// - Returns: What it does, or why it does nothing.
     ///
     /// With a query, the verb's `query` template is used; when it has none, or the target lacks a field
-    /// it needs, `open` is used and the resolution's note says the query was left out.
+    /// it needs, `open` is used and the resolution's note says the query was left out. A verb or target
+    /// from a file trusted for web pages only resolves to an `http` or `https` URL or nothing.
     public func resolve(_ verb: Verb, target: Target?, query: String?) -> Result<Resolution, Unresolved> {
+        resolveTrusting(verb, target: target, query: query).flatMap { resolution in
+            refusal(of: resolution.action, verb: verb, target: target).map { .failure($0) } ?? .success(resolution)
+        }
+    }
+
+    /// Resolves a verb with its target and query, before the files' trust is checked.
+    ///
+    /// - Parameters:
+    ///   - verb: The verb.
+    ///   - target: Its target, or `nil` for a verb that takes none.
+    ///   - query: The query, or `nil` for none.
+    /// - Returns: What it does, or why it does nothing.
+    private func resolveTrusting(_ verb: Verb, target: Target?, query: String?) -> Result<Resolution, Unresolved> {
         let fields = target?.fields ?? [:]
         if let run = verb.run {
             guard !needsQuery(verb, target: target) || !(query ?? "").isEmpty else {
@@ -253,14 +270,58 @@ public struct Resolver: Sendable {
         return Unresolved(reason: "`\(target?.key ?? verb.key)` has no `\(field)`, which `\(verb.key)` needs.")
     }
 
+    /// Why an action is more than the files it came from may do, so a file someone else edits can't make
+    /// this Mac open a path, drive another app through its URL scheme, or run a command.
+    ///
+    /// - Parameters:
+    ///   - action: What the phrase would do.
+    ///   - verb: The verb it came from.
+    ///   - target: The target it came from, if any.
+    /// - Returns: The reason, or `nil` when the action is allowed.
+    public func refusal(of action: Action, verb: Verb, target: Target?) -> Unresolved? {
+        let source: Location
+        if verb.trust == .web {
+            source = verb.location
+        } else if let target, target.trust == .web {
+            source = target.location
+        } else {
+            return nil
+        }
+        let what: String? = switch action {
+        case let .open(url, _) where url.isFileURL:
+            "open files"
+        case let .open(url, _) where !["http", "https"].contains(url.scheme?.lowercased() ?? ""):
+            "open `\(url.scheme ?? "")` links"
+        case let .open(_, app):
+            app.flatMap(Self.appProblem)
+        case let .launch(app):
+            Self.appProblem(app)
+        case .run:
+            "run commands"
+        }
+        let file = (source.file as NSString).abbreviatingWithTildeInPath
+        return what.map { Unresolved(reason: "Can't \($0): `\(file)` is trusted for web pages only.") }
+    }
+
+    /// Why a web-only file can't name an app, which it may do only by name or bundle identifier, never by a
+    /// path that could point into a checkout.
+    ///
+    /// - Parameter app: The app as `with` names it.
+    /// - Returns: What the file can't do, or `nil` when the name is plain.
+    private static func appProblem(_ app: String) -> String? {
+        app.contains("/") ? "open an app by its path" : nil
+    }
+
     /// The folder a verb's query goes into, one word per level, when its `query` is a path ending in `/{q}`.
     ///
     /// - Parameters:
     ///   - verb: The verb.
     ///   - target: Its target, whose fields the path may use.
-    /// - Returns: The folder's path, or `nil` when the verb's query isn't a folder path.
+    /// - Returns: The folder's path, or `nil` when the verb's query isn't a folder path, or the verb or
+    ///   target comes from a file that may not open paths.
     public func folder(for verb: Verb, target: Target?) -> String? {
-        guard verb.run == nil, let template = verb.query, template.parts.last == .query,
+        guard verb.trust == .full, target?.trust ?? .full == .full, verb.run == nil, let template = verb.query,
+              template.parts.last == .query,
               let expansion = template.expand(fields: target?.fields ?? [:], query: "", home: home, asShell: false),
               expansion.placement == .path, expansion.text.hasSuffix("/") else { return nil }
         return String(expansion.text.dropLast())

@@ -46,8 +46,14 @@ final class Library {
     /// Called after every reload, so the panel can match against the new vocabulary.
     @ObservationIgnored var onReload: () -> Void = {}
 
-    /// Watches the file for saves.
-    @ObservationIgnored private var watcher: FileWatcher?
+    /// Watches the file and each file it includes for saves, by file.
+    @ObservationIgnored private var watchers: [URL: FileWatcher] = [:]
+
+    /// The file and each file it includes, as the last reload found them, which ``watch()`` watches.
+    @ObservationIgnored private var files: [URL] = []
+
+    /// Whether ``watch()`` has started, so a reload that finds a new include watches it too.
+    @ObservationIgnored private var isWatching = false
 
     /// What's wrong with the file as it is now, even when an earlier version is still in use.
     var problems: [Problem] {
@@ -110,16 +116,6 @@ final class Library {
         file.standardizedFileURL == Vocabulary.standardFile.standardizedFileURL
     }
 
-    /// Starts reloading the file whenever it's saved.
-    func watch() {
-        watcher?.stop()
-        let watcher = FileWatcher(file: file) { [weak self] in
-            self?.reload()
-        }
-        watcher.start()
-        self.watcher = watcher
-    }
-
     /// Opens a file in its editor, or the default text editor when nothing claims `.toml`.
     ///
     /// - Parameter location: The file, or `nil` for the phrases file.
@@ -163,7 +159,28 @@ final class Library {
     func reload() {
         let loaded = Vocabulary.load(file)
         vocabulary = loaded.isParsed || vocabulary.verbs.isEmpty ? loaded : vocabulary.withProblems(loaded.problems)
+        files = loaded.files.isEmpty ? [file] : loaded.files
+        if isWatching {
+            watch()
+        }
         onReload()
+    }
+
+    /// Starts reloading whenever the file or a file it includes is saved.
+    func watch() {
+        isWatching = true
+        let wanted = Set(files)
+        for (watched, watcher) in watchers where !wanted.contains(watched) {
+            watcher.stop()
+            watchers[watched] = nil
+        }
+        for read in files where watchers[read] == nil {
+            let watcher = FileWatcher(file: read) { [weak self] in
+                self?.reload()
+            }
+            watcher.start()
+            watchers[read] = watcher
+        }
     }
 
     /// Counts a run of a phrase and saves the tally, so the panel leads with it next time.

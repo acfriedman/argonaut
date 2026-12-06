@@ -1,25 +1,30 @@
 import Foundation
 
-/// Every verb and target a phrases file defines, with the problems found reading it, so a phrase can be
-/// resolved against one value.
+/// Every verb and target a phrases file and the files it includes define, with the problems found reading
+/// them, so a phrase can be resolved against one value.
 public struct Vocabulary: Sendable, Hashable {
     /// A vocabulary with nothing in it, for before any file is read.
     public static let empty = Vocabulary(verbs: [], collections: [], problems: [], isParsed: true)
 
-    /// The verbs, in the order the file writes them.
+    /// The verbs, in the order the files write them, included files first.
     public let verbs: [Verb]
 
-    /// The collections of targets, in the order the file writes them.
+    /// The collections of targets, in the order the files write them, included files first.
     public let collections: [TargetCollection]
 
-    /// The aliases, each a short key for a phrase, in the order the file writes them.
+    /// The aliases, each a short key for a phrase, in the order the files write them.
     public let aliases: [Alias]
 
-    /// What is wrong with the file, in the order found.
+    /// What is wrong with the files, in the order found.
     public let problems: [Problem]
 
-    /// Whether the file parsed as TOML, so a caller can keep an earlier vocabulary when it did not.
+    /// Whether every file that was read parsed as TOML, so a caller can keep an earlier vocabulary when one
+    /// did not.
     public let isParsed: Bool
+
+    /// The phrases file and every file it includes, in the order they were opened, read or not, so an app
+    /// can reload when any of them changes.
+    public let files: [URL]
 
     /// Makes a vocabulary.
     ///
@@ -27,14 +32,23 @@ public struct Vocabulary: Sendable, Hashable {
     ///   - verbs: The verbs.
     ///   - collections: The collections of targets.
     ///   - aliases: The aliases.
-    ///   - problems: What is wrong with the file.
-    ///   - isParsed: Whether the file parsed as TOML.
-    init(verbs: [Verb], collections: [TargetCollection], aliases: [Alias] = [], problems: [Problem], isParsed: Bool) {
+    ///   - problems: What is wrong with the files.
+    ///   - isParsed: Whether every file parsed as TOML.
+    ///   - files: The files read.
+    init(
+        verbs: [Verb],
+        collections: [TargetCollection],
+        aliases: [Alias] = [],
+        problems: [Problem],
+        isParsed: Bool,
+        files: [URL] = []
+    ) {
         self.verbs = verbs
         self.collections = collections
         self.aliases = aliases
         self.problems = problems
         self.isParsed = isParsed
+        self.files = files
     }
 
     /// Whether any problem is an error, as opposed to a warning.
@@ -114,7 +128,14 @@ public struct Vocabulary: Sendable, Hashable {
     /// - Parameter problems: The problems to show.
     /// - Returns: The vocabulary with those problems.
     public func withProblems(_ problems: [Problem]) -> Vocabulary {
-        Vocabulary(verbs: verbs, collections: collections, aliases: aliases, problems: problems, isParsed: isParsed)
+        Vocabulary(
+            verbs: verbs,
+            collections: collections,
+            aliases: aliases,
+            problems: problems,
+            isParsed: isParsed,
+            files: files
+        )
     }
 }
 
@@ -171,6 +192,9 @@ public struct Verb: Sendable, Hashable {
 
     /// Where the file defines it.
     public let location: Location
+
+    /// What the file that defines it may do.
+    public let trust: Trust
 }
 
 /// What to open, from a collection: `te` in `sites`, `api` in `repos`.
@@ -189,6 +213,9 @@ public struct Target: Sendable, Hashable {
 
     /// Where the file defines it.
     public let location: Location
+
+    /// What the file that defines it may do.
+    public let trust: Trust
 }
 
 /// A named group of targets, such as `sites`, which verbs take by name.
@@ -196,10 +223,10 @@ public struct TargetCollection: Sendable, Hashable {
     /// The name verbs take it by.
     public let name: String
 
-    /// Its targets, in the order the file writes them.
+    /// Its targets, in the order the files write them.
     public let targets: [Target]
 
-    /// Where the file first names it.
+    /// Where a file first names it.
     public let location: Location
 
     /// The target with a key.
@@ -226,40 +253,42 @@ public extension Vocabulary {
         return standardFile
     }
 
-    /// Reads a phrases file from disk.
+    /// Reads a phrases file and the files it includes from disk.
     ///
     /// - Parameter file: The file.
-    /// - Returns: Its vocabulary, or an empty one with a problem when the file can't be read.
+    /// - Returns: Their vocabulary; an empty one with a problem when the file itself can't be read.
     static func load(_ file: URL) -> Vocabulary {
-        do {
-            return try read(String(contentsOf: file, encoding: .utf8), file: file.path)
-        } catch {
-            let location = Location(file: file.path, line: 1, column: 1)
-            let problem = Problem(
-                severity: .error,
-                message: "Couldn't read the file: \(error.localizedDescription)",
-                location: location
-            )
-            return Vocabulary(verbs: [], collections: [], problems: [problem], isParsed: false)
-        }
+        load(file, named: file.path) { try String(contentsOf: $0, encoding: .utf8) }
     }
 
-    /// Reads a phrases file's text, so a file can be checked without touching the disk.
+    /// Reads a phrases file's text, so a file can be checked without touching the disk; the files it
+    /// includes are read from the disk.
     ///
     /// - Parameters:
     ///   - source: The file's text.
-    ///   - file: The path problems name.
+    ///   - file: The path problems name, which included paths are relative to.
     /// - Returns: The verbs and targets that loaded, and the problems with the rest.
     static func read(_ source: String, file: String) -> Vocabulary {
-        let root: TOMLTable
-        do {
-            root = try TOMLReader.read(source)
-        } catch {
-            let location = Location(file: file, line: error.position.line, column: error.position.column)
-            let problem = Problem(severity: .error, message: error.message, location: location)
-            return Vocabulary(verbs: [], collections: [], problems: [problem], isParsed: false)
+        let url = URL(fileURLWithPath: file)
+        return load(url, named: file) { other in
+            other == url ? source : try String(contentsOf: other, encoding: .utf8)
         }
-        var reader = VocabularyReader(file: file)
-        return reader.read(root)
+    }
+
+    /// Reads a phrases file and the files it includes through a function, so tests can include files
+    /// that aren't on the disk.
+    ///
+    /// - Parameters:
+    ///   - file: The file.
+    ///   - name: The path the file's problems name.
+    ///   - text: Reads a file's text, throwing when it can't.
+    /// - Returns: Their vocabulary.
+    static func load(
+        _ file: URL,
+        named name: String,
+        reading text: @escaping (URL) throws -> String
+    ) -> Vocabulary {
+        var loader = VocabularyLoader(reading: text)
+        return loader.load(file, named: name)
     }
 }

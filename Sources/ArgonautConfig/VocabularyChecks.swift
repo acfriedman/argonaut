@@ -1,8 +1,8 @@
 import Foundation
 
-extension VocabularyReader {
-    /// Warns about what loaded but is probably not what was meant: a collection no verb takes, a target
-    /// missing a field a verb opens, and keys typed on their own that mean two things.
+extension VocabularyLoader {
+    /// Warns about what loaded across every file but is probably not what was meant: a collection no verb
+    /// takes, a target missing a field a verb opens, and keys typed on their own that mean two things.
     ///
     /// - Parameters:
     ///   - verbs: The verbs that loaded.
@@ -47,14 +47,15 @@ extension VocabularyReader {
             }
         }
     }
+}
 
-    /// Reads the aliases under `[aliases]`, each a key and the phrase it stands for.
+extension VocabularyReader {
+    /// Reads the aliases under `[aliases]`, each a key and the phrase it stands for; whether a key is free
+    /// is checked once every file is merged.
     ///
-    /// - Parameters:
-    ///   - entry: The `aliases` entry in the root table.
-    ///   - known: The verbs and targets, whose keys an alias can't take.
+    /// - Parameter entry: The `aliases` entry in the root table.
     /// - Returns: The aliases that loaded, in the order the file writes them.
-    mutating func readAliases(_ entry: TOMLEntry, known: Vocabulary) -> [Alias] {
+    mutating func readAliases(_ entry: TOMLEntry) -> [Alias] {
         guard case let .table(table) = entry.node.value else {
             report(.error, "`aliases` must be a table of keys and phrases, as in `[aliases]`.", at: entry.position)
             return []
@@ -68,10 +69,6 @@ extension VocabularyReader {
                     "Alias `\(alias.key)` must be a phrase, as in `\(alias.key) = \"repo website\"`.",
                     at: alias.position
                 )
-                continue
-            }
-            if let problem = known.aliasProblem(alias.key) {
-                report(.error, "Alias `\(alias.key)`: \(problem)", at: alias.position)
                 continue
             }
             aliases.append(Alias(key: alias.key, phrase: phrase, location: location(alias.position)))

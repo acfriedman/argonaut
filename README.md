@@ -62,6 +62,18 @@ With that file:
 
 [The spec](docs/Spec.md) covers every key, the templates, and how a phrase resolves.
 
+## Sharing with a team
+
+A team keeps its own phrases file in a repo, and each person includes it at the top of a personal file:
+
+```toml
+include = [{ path = "~/src/team-argonaut/argonaut.toml" }]
+```
+
+The team's verbs and targets load first, and a personal entry with the same key replaces the team's. An
+included file can open `http` and `https` URLs only, so pulling the team repo can't make your Mac open a
+local file or run a command; add `trust = "full"` to an include you trust as much as your own file.
+
 ## The panel
 
 - **Rows predict.** Argonaut tallies the phrases you run, on your Mac only, and lists first the most-used
@@ -108,10 +120,10 @@ in scripts. From the checkout, run a command with `swift run argonaut check`.
 
 ## Status
 
-Argonaut is in daily use but has no release yet. Sharing comes next: a team keeps dashboards, services
-and runbooks in a team phrases file, checks the file in CI, and each person includes the team file from a
-personal file. A shared file will open web pages only; commands and local paths will come from files you
-trust.
+Argonaut is in daily use but has no release yet. A team can keep dashboards, services and runbooks in a
+team phrases file and check it in CI, and each person includes the team file from a personal file. An
+included file opens web pages only unless you give it full trust; commands and local paths come from files
+you trust. An example team repo comes next.
 
 ## Development
 

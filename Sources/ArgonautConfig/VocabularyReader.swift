@@ -1,9 +1,10 @@
 import Foundation
 
-/// Turns a parsed file's tables into verbs and targets, checking each against the rules, so every problem
-/// is found in one pass with where it is.
+/// Turns one parsed file's tables into its includes, verbs, targets, and aliases, checking each against the
+/// rules a file can check alone, so every problem is found in one pass with where it is.
 ///
-/// A bad entry is left out and the rest loads, so one typo never empties the vocabulary.
+/// A bad entry is left out and the rest loads, so one typo never empties the vocabulary. Rules that need
+/// every file, such as a verb's `takes` naming a collection, are ``VocabularyLoader``'s.
 struct VocabularyReader {
     /// The keys a verb may have.
     private static let verbKeys: Set = ["title", "takes", "open", "query", "with", "run", "default"]
@@ -14,46 +15,167 @@ struct VocabularyReader {
     /// The path problems name.
     let file: String
 
+    /// What the file may do, which its verbs and targets carry.
+    let trust: Trust
+
     /// The problems found so far.
     var problems: [Problem] = []
 
     /// Starts reading a file.
     ///
-    /// - Parameter file: The path problems name.
-    init(file: String) {
+    /// - Parameters:
+    ///   - file: The path problems name.
+    ///   - trust: What the file may do.
+    init(file: String, trust: Trust) {
         self.file = file
+        self.trust = trust
     }
 
-    /// Reads the root table's verbs and collections.
+    /// Reads the root table's includes, verbs, collections, and aliases.
     ///
     /// - Parameter root: The file's root table.
-    /// - Returns: The vocabulary, with every problem found.
-    mutating func read(_ root: TOMLTable) -> Vocabulary {
-        var collections: [TargetCollection] = []
-        var verbsEntry: TOMLEntry?
-        var aliasesEntry: TOMLEntry?
+    /// - Returns: What the file defines; the problems found are in ``problems``.
+    mutating func read(_ root: TOMLTable) -> FileContents {
+        var contents = FileContents()
         for entry in root.entries {
             switch entry.key {
             case "include":
-                report(.error, "`include` isn't supported yet; it arrives with sharing.", at: entry.position)
+                contents.includes = readIncludes(entry)
             case "verbs":
-                verbsEntry = entry
+                contents.verbs = readVerbs(entry)
             case "aliases":
-                aliasesEntry = entry
+                contents.aliases = readAliases(entry)
             default:
                 if let collection = readCollection(entry) {
-                    collections.append(collection)
+                    contents.collections.append(collection)
                 }
             }
         }
-        var verbs: [Verb] = []
-        if let verbsEntry {
-            verbs = readVerbs(verbsEntry, collections: collections)
+        return contents
+    }
+
+    /// Reads every verb under `[verbs]`.
+    ///
+    /// - Parameter entry: The `verbs` entry in the root table.
+    /// - Returns: The verbs that loaded, in the order the file writes them.
+    private mutating func readVerbs(_ entry: TOMLEntry) -> [Verb] {
+        guard case let .table(table) = entry.node.value else {
+            report(.error, "`verbs` must be a table, with each verb under it, as in `[verbs.ff]`.", at: entry.position)
+            return []
         }
-        check(verbs: verbs, collections: collections)
-        let known = Vocabulary(verbs: verbs, collections: collections, problems: [], isParsed: true)
-        let aliases = aliasesEntry.map { readAliases($0, known: known) } ?? []
-        return Vocabulary(verbs: verbs, collections: collections, aliases: aliases, problems: problems, isParsed: true)
+        var verbs: [Verb] = []
+        for verbEntry in table.entries {
+            if let verb = readVerb(verbEntry) {
+                verbs.append(verb)
+            }
+        }
+        return verbs
+    }
+
+    /// Reads a verb and checks its keys against each other.
+    ///
+    /// - Parameter entry: The verb's entry under `verbs`.
+    /// - Returns: The verb, or `nil` when anything about it is wrong.
+    private mutating func readVerb(_ entry: TOMLEntry) -> Verb? {
+        let key = entry.key
+        guard isKey(key) else {
+            report(.error, "Verb `\(key)` needs a key of lowercase letters, digits, `-`, and `_`.", at: entry.position)
+            return nil
+        }
+        guard case let .table(table) = entry.node.value else {
+            report(.error, "Verb `\(key)` must be a table, as in `[verbs.\(key)]`.", at: entry.position)
+            return nil
+        }
+        guard let settings = readSettings(of: key, in: table) else { return nil }
+        var templates: [String: Template] = [:]
+        for name in ["open", "query", "run"] {
+            guard let text = settings.strings[name], let position = settings.positions[name] else { continue }
+            guard let template = readTemplate(text, named: name, of: key, at: position) else { return nil }
+            templates[name] = template
+        }
+        let verb = Verb(
+            key: key,
+            title: settings.strings["title"] ?? key,
+            takes: settings.strings["takes"],
+            open: templates["open"],
+            query: templates["query"],
+            app: settings.strings["with"],
+            run: templates["run"],
+            isDefault: settings.isDefault,
+            location: location(entry.position),
+            trust: trust
+        )
+        if let problem = rule(broken: verb) {
+            report(.error, problem, at: entry.position)
+            return nil
+        }
+        if trust == .web, verb.run != nil {
+            report(
+                .warning,
+                "`\(key)` runs a command, but this file is trusted for web pages only, so `\(key)` won't run.",
+                at: entry.position
+            )
+        }
+        return verb
+    }
+
+    /// Reads a verb's keys, checking each is one a verb has and of the right type.
+    ///
+    /// - Parameters:
+    ///   - key: The verb's key, which problems name.
+    ///   - table: The verb's table.
+    /// - Returns: The verb's settings, or `nil` when a key is unknown or the wrong type.
+    private mutating func readSettings(of key: String, in table: TOMLTable) -> VerbSettings? {
+        var settings = VerbSettings()
+        for field in table.entries {
+            switch (field.key, field.node.value) {
+            case let ("default", .boolean(value)):
+                settings.isDefault = value
+            case ("default", _):
+                report(.error, "`\(key)`'s `default` must be `true` or `false`.", at: field.position)
+                return nil
+            case let (name, .string(text)) where Self.verbKeys.contains(name):
+                settings.strings[name] = text
+                settings.positions[name] = field.position
+            case let (name, _) where Self.verbKeys.contains(name):
+                report(.error, "`\(key)`'s `\(name)` must be a string.", at: field.position)
+                return nil
+            default:
+                report(
+                    .error,
+                    "`\(key)` has an unknown key `\(field.key)`; a verb has \(Self.verbKeyList).",
+                    at: field.position
+                )
+                return nil
+            }
+        }
+        return settings
+    }
+
+    /// The first rule a verb breaks on its own, so a verb that can't run is left out with a reason.
+    ///
+    /// - Parameter verb: The verb.
+    /// - Returns: The problem, or `nil` when the verb keeps every rule a file can check alone.
+    private func rule(broken verb: Verb) -> String? {
+        let key = verb.key
+        if verb.run != nil, verb.open != nil || verb.query != nil || verb.app != nil {
+            return "`\(key)` has `run`, so it can't also have `open`, `query`, or `with`."
+        }
+        if verb.run == nil, verb.open == nil, verb.query == nil {
+            return "`\(key)` needs `open`, `query`, or `run`."
+        }
+        if verb.open?.usesQuery == true {
+            return "`\(key)`'s `open` uses `{q}`, which only `query` gets; move it there."
+        }
+        if let query = verb.query, !query.usesQuery, query.fields.isEmpty {
+            return "`\(key)`'s `query` never uses `{q}`, so the query would be lost."
+        }
+        guard verb.takes == nil else { return nil }
+        let used = [verb.open, verb.query, verb.run].compactMap(\.self).flatMap(\.fields)
+        if let field = used.first {
+            return "`\(key)` uses `{\(field)}` but takes no collection to fill it from."
+        }
+        return verb.isDefault ? "`\(key)` is `default` but takes no collection, so nothing can run it." : nil
     }
 
     /// Reads a collection of targets.
@@ -108,7 +230,8 @@ struct VocabularyReader {
             collection: collection,
             title: title ?? key,
             fields: fields,
-            location: location(entry.position)
+            location: location(entry.position),
+            trust: trust
         )
     }
 
@@ -164,99 +287,6 @@ struct VocabularyReader {
         return (fields, title)
     }
 
-    /// Reads every verb under `[verbs]`.
-    ///
-    /// - Parameters:
-    ///   - entry: The `verbs` entry in the root table.
-    ///   - collections: The collections, which verbs take by name.
-    /// - Returns: The verbs that loaded, in the order the file writes them.
-    private mutating func readVerbs(_ entry: TOMLEntry, collections: [TargetCollection]) -> [Verb] {
-        guard case let .table(table) = entry.node.value else {
-            report(.error, "`verbs` must be a table, with each verb under it, as in `[verbs.ff]`.", at: entry.position)
-            return []
-        }
-        var verbs: [Verb] = []
-        for verbEntry in table.entries {
-            if let verb = readVerb(verbEntry, collections: collections, earlier: verbs) {
-                verbs.append(verb)
-            }
-        }
-        return verbs
-    }
-
-    /// Reads a verb and checks its keys against each other.
-    ///
-    /// - Parameters:
-    ///   - entry: The verb's entry under `verbs`.
-    ///   - collections: The collections, which the verb's `takes` must name.
-    ///   - earlier: The verbs read before it, which a second `default` for a collection clashes with.
-    /// - Returns: The verb, or `nil` when anything about it is wrong.
-    private mutating func readVerb(_ entry: TOMLEntry, collections: [TargetCollection], earlier: [Verb]) -> Verb? {
-        let key = entry.key
-        guard isKey(key) else {
-            report(.error, "Verb `\(key)` needs a key of lowercase letters, digits, `-`, and `_`.", at: entry.position)
-            return nil
-        }
-        guard case let .table(table) = entry.node.value else {
-            report(.error, "Verb `\(key)` must be a table, as in `[verbs.\(key)]`.", at: entry.position)
-            return nil
-        }
-        guard let settings = readSettings(of: key, in: table) else { return nil }
-        var templates: [String: Template] = [:]
-        for name in ["open", "query", "run"] {
-            guard let text = settings.strings[name], let position = settings.positions[name] else { continue }
-            guard let template = readTemplate(text, named: name, of: key, at: position) else { return nil }
-            templates[name] = template
-        }
-        let verb = Verb(
-            key: key,
-            title: settings.strings["title"] ?? key,
-            takes: settings.strings["takes"],
-            open: templates["open"],
-            query: templates["query"],
-            app: settings.strings["with"],
-            run: templates["run"],
-            isDefault: settings.isDefault,
-            location: location(entry.position)
-        )
-        guard let problem = rule(broken: verb, collections: collections, earlier: earlier) else { return verb }
-        report(.error, problem, at: entry.position)
-        return nil
-    }
-
-    /// Reads a verb's keys, checking each is one a verb has and of the right type.
-    ///
-    /// - Parameters:
-    ///   - key: The verb's key, which problems name.
-    ///   - table: The verb's table.
-    /// - Returns: The verb's settings, or `nil` when a key is unknown or the wrong type.
-    private mutating func readSettings(of key: String, in table: TOMLTable) -> VerbSettings? {
-        var settings = VerbSettings()
-        for field in table.entries {
-            switch (field.key, field.node.value) {
-            case let ("default", .boolean(value)):
-                settings.isDefault = value
-            case ("default", _):
-                report(.error, "`\(key)`'s `default` must be `true` or `false`.", at: field.position)
-                return nil
-            case let (name, .string(text)) where Self.verbKeys.contains(name):
-                settings.strings[name] = text
-                settings.positions[name] = field.position
-            case let (name, _) where Self.verbKeys.contains(name):
-                report(.error, "`\(key)`'s `\(name)` must be a string.", at: field.position)
-                return nil
-            default:
-                report(
-                    .error,
-                    "`\(key)` has an unknown key `\(field.key)`; a verb has \(Self.verbKeyList).",
-                    at: field.position
-                )
-                return nil
-            }
-        }
-        return settings
-    }
-
     /// Reads a template, reporting a mistake in it.
     ///
     /// - Parameters:
@@ -278,43 +308,21 @@ struct VocabularyReader {
             return nil
         }
     }
+}
 
-    /// The first rule a verb breaks, so a verb that can't run is left out with a reason.
-    ///
-    /// - Parameters:
-    ///   - verb: The verb.
-    ///   - collections: The collections its `takes` must name.
-    ///   - earlier: The verbs before it, which a second `default` for a collection clashes with.
-    /// - Returns: The problem, or `nil` when the verb keeps every rule.
-    private func rule(broken verb: Verb, collections: [TargetCollection], earlier: [Verb]) -> String? {
-        let key = verb.key
-        if verb.run != nil, verb.open != nil || verb.query != nil || verb.app != nil {
-            return "`\(key)` has `run`, so it can't also have `open`, `query`, or `with`."
-        }
-        if verb.run == nil, verb.open == nil, verb.query == nil {
-            return "`\(key)` needs `open`, `query`, or `run`."
-        }
-        if verb.open?.usesQuery == true {
-            return "`\(key)`'s `open` uses `{q}`, which only `query` gets; move it there."
-        }
-        if let query = verb.query, !query.usesQuery, query.fields.isEmpty {
-            return "`\(key)`'s `query` never uses `{q}`, so the query would be lost."
-        }
-        guard let takes = verb.takes else {
-            let used = [verb.open, verb.query, verb.run].compactMap(\.self).flatMap(\.fields)
-            if let field = used.first {
-                return "`\(key)` uses `{\(field)}` but takes no collection to fill it from."
-            }
-            return verb.isDefault ? "`\(key)` is `default` but takes no collection, so nothing can run it." : nil
-        }
-        guard collections.contains(where: { $0.name == takes }) else {
-            return "`\(key)` takes `\(takes)`, but no collection has that name."
-        }
-        if verb.isDefault, let other = earlier.first(where: { $0.isDefault && $0.takes == takes }) {
-            return "`\(key)` and `\(other.key)` are both `default` for `\(takes)`; only one can be."
-        }
-        return nil
-    }
+/// What one file defines, before it is merged with the files it includes.
+struct FileContents {
+    /// The files it includes, in order.
+    var includes: [Include] = []
+
+    /// Its verbs, in the order it writes them.
+    var verbs: [Verb] = []
+
+    /// Its collections, in the order it writes them.
+    var collections: [TargetCollection] = []
+
+    /// Its aliases, in the order it writes them.
+    var aliases: [Alias] = []
 }
 
 /// A verb's keys as written, before their templates are read, so the verb can be checked as a whole.

@@ -46,8 +46,7 @@ struct VocabularyTests {
         ("[verbs.ff]\nrun = 'ls'\nwith = 'Finder'\n", "can't also have"),
         ("[verbs.ff]\nopen = 'https://x/{'\n", "never closes"),
         ("[verbs.FF]\nopen = 'https://x'\n", "lowercase letters"),
-        ("[verbs.ff]\nopen = 'https://x'\ndefault = 'yes'\n", "`true` or `false`"),
-        ("include = [{ path = 'team.toml' }]\n", "isn't supported yet")
+        ("[verbs.ff]\nopen = 'https://x'\ndefault = 'yes'\n", "`true` or `false`")
     ])
     func leavesOutBrokenVerbs(source: String, message: String) {
         let vocabulary = Fixture.read(source + "\n[verbs.ok]\nopen = 'https://ok'\n")
