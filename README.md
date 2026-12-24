@@ -91,8 +91,8 @@ local file or run a command; add `trust = "full"` to an include you trust as muc
 
 ## Get started
 
-Argonaut needs macOS 14 or later and Swift 6 (Xcode 16 or later). No release is published yet, so build
-Argonaut from source:
+Argonaut needs macOS 14 or later and Swift 6 (Xcode 16 or later). Releases are source
+only, so build Argonaut yourself:
 
 ```bash
 git clone https://github.com/acfriedman/argonaut.git
@@ -125,7 +125,7 @@ in scripts. From the checkout, run a command with `swift run argonaut check`.
 
 ## Status
 
-Argonaut is in daily use but has no release yet. A team can keep dashboards, services and runbooks in a
+Argonaut is in daily use, and its releases are source only for now. A team can keep dashboards, services and runbooks in a
 team phrases file and check it in CI, and each person includes the team file from a personal file. An
 included file opens web pages only unless you give it full trust; commands and local paths come from files
 you trust. An example team repo comes next.

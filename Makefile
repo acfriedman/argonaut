@@ -2,7 +2,7 @@
 # signs it, puts it in ~/Applications, and restarts it, so Settings → Open at login can keep it running.
 # Run `make help` for the rest.
 
-VERSION      ?= 0.1.0
+VERSION      ?= 0.2.0
 BUNDLE_ID    := io.github.acfriedman.Argonaut
 INSTALL_DIR  ?= $(HOME)/Applications
 # The first code-signing identity in the keychain, so macOS sees each rebuild as the same app and keeps

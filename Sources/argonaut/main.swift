@@ -4,7 +4,7 @@ import ArgonautMatch
 import Foundation
 
 /// The version `--version` prints.
-let version = "0.1.0"
+let version = "0.2.0"
 
 /// What `argonaut` with no arguments, or `help`, prints.
 let usage = """
