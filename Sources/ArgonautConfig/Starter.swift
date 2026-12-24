@@ -30,6 +30,11 @@ public extension Vocabulary {
     title = "Downloads"
     open  = "~/Downloads"
 
+    # `app fire` opens Firefox: `apps` finds an installed app by the start of its name.
+    [verbs.app]
+    title = "App"
+    apps  = true
+
     # Targets say what to open. Add one and every verb that takes sites can open it.
     [sites]
     gh = { title = "GitHub", url = "https://github.com", search = "https://github.com/search?q={q}" }

@@ -187,6 +187,9 @@ public struct Verb: Sendable, Hashable {
     /// The shell command it runs instead of opening anything.
     public let run: Template?
 
+    /// Whether it opens the installed app its query names, instead of anything the file writes.
+    public let opensApps: Bool
+
     /// Whether it runs for its collection's targets typed on their own.
     public let isDefault: Bool
 

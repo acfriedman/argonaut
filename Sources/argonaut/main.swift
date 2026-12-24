@@ -13,7 +13,7 @@ usage: argonaut <command>
   check [file]        Load a phrases file and print its problems; exits 1 on errors.
   resolve <phrase…>   Print what a phrase opens, without opening it.
   run <phrase…>       Open what a phrase opens.
-  list [verb]         Print the verbs, or the targets a verb takes.
+  list [verb]         Print the verbs, or the targets or apps a verb opens.
 
 The phrases file is $ARGONAUT_CONFIG, or ~/.config/argonaut/argonaut.toml.
 """
@@ -105,7 +105,7 @@ func described(_ action: Action) -> String {
     }
 }
 
-/// Prints the verbs, or the targets one verb takes, in aligned columns.
+/// Prints the verbs, or the targets one verb takes or the apps it opens, in aligned columns.
 ///
 /// - Parameter key: A verb's key, or `nil` for every verb.
 /// - Returns: The exit status: 1 when the verb doesn't exist or takes no targets, 0 otherwise.
@@ -117,13 +117,18 @@ func list(_ key: String?) -> Int32 {
             complain("argonaut: No verb is named `\(key)`.")
             return 1
         }
-        guard let name = verb.takes, let collection = vocabulary.collection(name) else {
+        if verb.opensApps {
+            rows = Resolver(vocabulary: vocabulary).apps.filter(\.isListed).map { [$0.name, $0.path] }
+        } else if let collection = verb.takes.flatMap(vocabulary.collection) {
+            rows = collection.targets.map { [$0.key, $0.title] }
+        } else {
             complain("argonaut: `\(verb.key)` takes no targets.")
             return 1
         }
-        rows = collection.targets.map { [$0.key, $0.title] }
     } else {
-        rows = vocabulary.verbs.map { [$0.key, $0.title, $0.takes ?? ($0.query != nil ? "(search)" : "")] }
+        rows = vocabulary.verbs.map { verb in
+            [verb.key, verb.title, verb.takes ?? (verb.opensApps ? "(apps)" : verb.query != nil ? "(search)" : "")]
+        }
     }
     let widths = (0 ..< (rows.first?.count ?? 0)).map { column in rows.map { $0[column].count }.max() ?? 0 }
     for row in rows {

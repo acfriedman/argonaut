@@ -39,7 +39,9 @@ struct VocabularyTests {
     @Test(arguments: [
         ("[verbs.ff]\ntkaes = 'sites'\nopen = '{url}'\n", "unknown key `tkaes`"),
         ("[verbs.ff]\ntakes = 'sitez'\nopen = '{url}'\n", "no collection has that name"),
-        ("[verbs.ff]\ntitle = 'Firefox'\n", "needs `open`, `query`, or `run`"),
+        ("[verbs.ff]\ntitle = 'Firefox'\n", "needs `open`, `query`, `run`, or `apps`"),
+        ("[verbs.ff]\napps = 'yes'\n", "`apps` must be `true` or `false`"),
+        ("[verbs.ff]\napps = true\nwith = 'Finder'\n", "its only other key can be `title`"),
         ("[verbs.ff]\nopen = 'https://x/{q}'\n", "only `query` gets"),
         ("[verbs.ff]\nquery = 'https://x'\n", "never uses `{q}`"),
         ("[verbs.ff]\nopen = '{url}'\n", "takes no collection"),

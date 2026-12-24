@@ -41,6 +41,10 @@ title = "Repositories"
 open  = "~/Repositories"
 query = "~/Repositories/{q}"
 
+[verbs.app]
+title = "App"
+apps  = true
+
 [sites]
 gh = { title = "GitHub", url = "https://github.com", search = "https://github.com/search?q={q}" }
 te = { title = "The Economist", url = "https://www.economist.com", search = "https://www.economist.com/search?q={q}" }
@@ -58,6 +62,7 @@ With that file:
 | `go gh swiftui` | GitHub's search for "swiftui" |
 | `ff` | Firefox |
 | `repo web scr` | `~/Repositories/website/scripts`: each word goes one folder deeper, and a word can be the start of a name |
+| `app code` | Visual Studio Code: `apps = true` finds an installed app by its name, or the start of any word in the name |
 | `web scripts` | the same folder, since the alias `web` stands for `repo website` |
 
 [The spec](docs/Spec.md) covers every key, the templates, and how a phrase resolves.
@@ -78,7 +83,7 @@ local file or run a command; add `trust = "full"` to an include you trust as muc
 
 - **Rows predict.** Argonaut tallies the phrases you run, on your Mac only, and lists first the most-used
   phrases that continue what you typed.
-- **Tab completes** the highlighted row, folder names included.
+- **Tab completes** the highlighted row, folder and app names included.
 - **⌘S saves an alias.** The highlighted row's phrase gets a short key, written into the phrases file.
 - **⌘E opens the phrases file.**
 - **A typo never empties the file.** A file that doesn't parse keeps the last version that did, a bad
@@ -116,7 +121,7 @@ in scripts. From the checkout, run a command with `swift run argonaut check`.
 | `argonaut check [file]` | prints the file's problems in compiler format, and exits non-zero on errors, so CI can hold a shared file to the rules |
 | `argonaut resolve <phrase…>` | prints what a phrase opens, without opening anything |
 | `argonaut run <phrase…>` | opens what a phrase resolves to |
-| `argonaut list [verb]` | prints the verbs, or the targets one verb takes |
+| `argonaut list [verb]` | prints the verbs, or the targets or apps one verb opens |
 
 ## Status
 

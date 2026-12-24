@@ -7,10 +7,10 @@ import Foundation
 /// every file, such as a verb's `takes` naming a collection, are ``VocabularyLoader``'s.
 struct VocabularyReader {
     /// The keys a verb may have.
-    private static let verbKeys: Set = ["title", "takes", "open", "query", "with", "run", "default"]
+    private static let verbKeys: Set = ["title", "takes", "open", "query", "with", "run", "apps", "default"]
 
     /// The keys a verb may have, as a problem lists them.
-    private static let verbKeyList = "title, takes, open, query, with, run, and default"
+    private static let verbKeyList = "title, takes, open, query, with, run, apps, and default"
 
     /// The path problems name.
     let file: String
@@ -101,6 +101,7 @@ struct VocabularyReader {
             query: templates["query"],
             app: settings.strings["with"],
             run: templates["run"],
+            opensApps: settings.opensApps,
             isDefault: settings.isDefault,
             location: location(entry.position),
             trust: trust
@@ -113,6 +114,13 @@ struct VocabularyReader {
             report(
                 .warning,
                 "`\(key)` runs a command, but this file is trusted for web pages only, so `\(key)` won't run.",
+                at: entry.position
+            )
+        }
+        if trust == .web, verb.opensApps {
+            report(
+                .warning,
+                "`\(key)` opens apps, but this file is trusted for web pages only, so `\(key)` won't open them.",
                 at: entry.position
             )
         }
@@ -131,8 +139,10 @@ struct VocabularyReader {
             switch (field.key, field.node.value) {
             case let ("default", .boolean(value)):
                 settings.isDefault = value
-            case ("default", _):
-                report(.error, "`\(key)`'s `default` must be `true` or `false`.", at: field.position)
+            case let ("apps", .boolean(value)):
+                settings.opensApps = value
+            case ("default", _), ("apps", _):
+                report(.error, "`\(key)`'s `\(field.key)` must be `true` or `false`.", at: field.position)
                 return nil
             case let (name, .string(text)) where Self.verbKeys.contains(name):
                 settings.strings[name] = text
@@ -158,11 +168,16 @@ struct VocabularyReader {
     /// - Returns: The problem, or `nil` when the verb keeps every rule a file can check alone.
     private func rule(broken verb: Verb) -> String? {
         let key = verb.key
+        if verb.opensApps {
+            let others = [verb.takes, verb.app].contains { $0 != nil } || verb.isDefault
+                || [verb.open, verb.query, verb.run].contains { $0 != nil }
+            return others ? "`\(key)` has `apps`, so its only other key can be `title`." : nil
+        }
         if verb.run != nil, verb.open != nil || verb.query != nil || verb.app != nil {
             return "`\(key)` has `run`, so it can't also have `open`, `query`, or `with`."
         }
         if verb.run == nil, verb.open == nil, verb.query == nil {
-            return "`\(key)` needs `open`, `query`, or `run`."
+            return "`\(key)` needs `open`, `query`, `run`, or `apps`."
         }
         if verb.open?.usesQuery == true {
             return "`\(key)`'s `open` uses `{q}`, which only `query` gets; move it there."
@@ -335,4 +350,7 @@ private struct VerbSettings {
 
     /// Whether `default = true`.
     var isDefault = false
+
+    /// Whether `apps = true`.
+    var opensApps = false
 }

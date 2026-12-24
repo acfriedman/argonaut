@@ -109,6 +109,9 @@ public struct Matcher: Sendable {
            let collection = verb.takes.flatMap(vocabulary.collection) {
             return targets(in: collection, for: verb, matching: words.count == 2 ? words[1] : "")
         }
+        if let apps = appRows(words) {
+            return Matches(pinned: apps.isNaming ? [phrase(text, words: words)] : [], strong: apps.rows)
+        }
         return Matches(pinned: [phrase(text, words: words)], strong: folderRows(words, endsInSpace: endsInSpace))
     }
 
@@ -236,7 +239,7 @@ extension Matcher {
         } else if let takes = verb.takes {
             (detail, outcome) = ("Choose from \(takes)", .complete)
         } else if resolver.needsQuery(verb, target: nil) {
-            (detail, outcome) = ("Type a search", .complete)
+            (detail, outcome) = (verb.opensApps ? "Type an app's name" : "Type a search", .complete)
         } else {
             switch resolver.resolve(verb, target: nil, query: nil) {
             case let .success(resolution): (detail, outcome) = (resolution.action.summary, .perform(resolution.action))
@@ -349,8 +352,11 @@ extension Matcher {
         let queryWords = resolution.note != nil ? [] : walked.isEmpty ? Array(words.dropFirst(keyCount)) : walked
         let query = walked.isEmpty ? [queryWords.joined(separator: " ")].filter { !$0.isEmpty } : walked
         let written = words.prefix(keyCount).map { $0.lowercased() } + queryWords
-        // A phrase that started with an alias keeps it, so the row reads and counts as what was typed.
-        let phrase = (resolution.alias.map { [$0.key] + written.dropFirst(aliasWords?.count ?? 0) } ?? written)
+        // A phrase that started with an alias keeps it, so the row reads and counts as what was typed. An app's
+        // name can't be split between an alias and the words after it, so that phrase is written in full.
+        let splitsName = resolution.verb.opensApps && (aliasWords?.count ?? 0) > 1 && typed.count > 1
+        let phrase = ((splitsName ? nil : resolution.alias)
+            .map { [$0.key] + written.dropFirst(aliasWords?.count ?? 0) } ?? written)
             .joined(separator: " ")
         // Tab on a phrase that went through folders writes out the names it reached, ready for the next level.
         let completion = resolution.steps.last.map { phrase + ($0.isFolder ? " " : "") } ?? completion

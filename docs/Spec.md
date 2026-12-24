@@ -120,9 +120,10 @@ work, and adding a site is one line that every site verb picks up.
 | `query` | what to open with a query, as a template that uses `{q}` |
 | `with` | the app that opens it, by name or bundle identifier; without it, the system default. A verb that takes a collection and has `with` opens the app when typed alone, as `ff` opens Firefox |
 | `run` | a shell command to run instead of opening anything, as a template; one that uses `{q}` waits for a query; trusted files only |
+| `apps` | `true` to open the [installed app](#opening-apps) the query names; its only other key can be `title`; trusted files only |
 | `default` | `true` to run this verb for a target typed on its own; at most one per collection |
 
-A verb has `open`, `query` or both, or else `run`.
+A verb has `open`, `query` or both, or else `run` or `apps`.
 
 ### Targets
 
@@ -169,6 +170,30 @@ through folders is counted with the names it went through, so `repo web` and `re
 In the panel, such a phrase lists what's inside the folder it has reached, filtered by the word being typed,
 most used first and then folders before files, and Tab completes the highlighted name, with a space after a folder.
 
+### Opening apps
+
+A verb with `apps = true` opens an installed app by name:
+
+```toml
+[verbs.app]
+title = "App"
+apps  = true
+```
+
+The words after the verb pick the app with that whole name, or else the first app, in Finder's order, whose
+name starts with the words, or else the first with words in its name that start with the typed words, in
+order. So `app visual studio code`, `app vis` and `app code` all open Visual Studio Code. Case and spaces
+don't matter to the first two. A phrase that no app matches is unresolved, and one that resolves is counted
+with the app's full name.
+
+Apps come from `/Applications`, `~/Applications` and `/System/Applications`, and from the folders directly
+inside each, such as `Utilities`; of two apps with the same name, the first in that order wins. Finder is
+found too. The other apps in `/System/Library/CoreServices`, such as Spotlight, open by whole name and are
+never listed. The panel looks for apps each time it opens, so a new app needs no reload.
+
+In the panel, such a phrase lists the apps the name could be, most used first, and Tab completes the
+highlighted name.
+
 ### Aliases
 
 An alias is a short key for a whole phrase, under `[aliases]`:
@@ -207,7 +232,7 @@ Each file has a trust:
 | `trust` | Its verbs and targets may |
 | --- | --- |
 | `"web"` | open `http` and `https` URLs only, in the default browser or an app `with` names by name or bundle identifier. The default for includes |
-| `"full"` | do anything: paths, other URL schemes, apps by path, `run`. Always the personal file's trust |
+| `"full"` | do anything: paths, other URL schemes, apps by path, `run`, `apps`. Always the personal file's trust |
 
 A file can't give more trust than it has, so a `web` file's includes are `web` whatever they ask for, with
 a warning at the include.
@@ -217,7 +242,8 @@ opening a team file's `path` is held to the team file's trust. Opening a path ca
 `.command` script, a custom URL scheme can drive another app, and an app named by path could be one
 checked into the team repo, so only web URLs are safe to take from a file someone else edits. A phrase
 that would do more doesn't resolve, and the panel says which file held it back; a `run` verb in a `web`
-file is also a warning when the file loads. Pulling a team repo can't make your machine run anything.
+file, or one with `apps`, is also a warning when the file loads. Pulling a team repo can't make your machine
+run anything.
 
 ## The panel
 
@@ -232,6 +258,7 @@ The rows follow the part of the phrase being typed:
 
 - **First word:** verbs, and the targets of collections with a default verb.
 - **After a verb that takes a collection:** that collection's targets.
+- **After a verb with `apps`:** the installed apps.
 - **After the target, or a verb that takes none:** the resolved action, updating with the query.
 
 ### Predictions
@@ -308,7 +335,7 @@ so a misspelled key can't quietly do nothing.
 | `argonaut check [file]` | loads a file and its includes and prints problems in compiler format; exits non-zero on errors |
 | `argonaut resolve <phrase…>` | prints what a phrase opens, without opening it |
 | `argonaut run <phrase…>` | opens it, so the same phrases work in a terminal and in scripts |
-| `argonaut list [verb]` | prints the verbs, or the targets a verb takes |
+| `argonaut list [verb]` | prints the verbs, or the targets or apps a verb opens |
 
 `check` is what a team repo runs in CI and in its hooks. `run` also keeps Spotlight open as an entry
 point: one Shortcut with a Quick Key that passes its text to `argonaut run` covers every verb.

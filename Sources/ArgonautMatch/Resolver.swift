@@ -42,7 +42,8 @@ public struct Resolution: Sendable, Hashable {
     /// Something the panel should say about it, such as a query that was left out.
     public let note: String?
 
-    /// The folders and file the query went through, one per word, for a verb whose query is a folder path.
+    /// What the query's words picked by the start of a name: the folders and file a folder path went through,
+    /// or the one app a verb that opens apps found.
     public let steps: [FolderItem]
 
     /// The alias the phrase started with, or `nil` when it started with a verb or target.
@@ -55,7 +56,7 @@ public struct Resolution: Sendable, Hashable {
     ///   - verb: The verb it runs.
     ///   - target: The target it runs on.
     ///   - remark: Something the panel should say about it.
-    ///   - steps: The folders and file the query went through.
+    ///   - steps: The folders and file the query went through, or the app it found.
     ///   - alias: The alias the phrase started with.
     init(action: Action, verb: Verb, target: Target?, remark: String?, steps: [FolderItem] = [], alias: Alias? = nil) {
         self.action = action
@@ -84,6 +85,9 @@ public struct Resolver: Sendable {
     /// What folders hold, which a query that is a folder path goes through.
     public let folders: any Folders
 
+    /// The apps on this Mac when the resolver was made, for a verb that opens them; none when no verb does.
+    public let apps: [InstalledApp]
+
     /// Makes a resolver for a vocabulary.
     ///
     /// - Parameters:
@@ -94,6 +98,7 @@ public struct Resolver: Sendable {
         self.vocabulary = vocabulary
         self.home = home
         self.folders = folders
+        apps = vocabulary.verbs.contains(where: \.opensApps) ? InstalledApp.all(home: home, folders: folders) : []
     }
 
     /// Resolves a whole phrase: a verb, then a target if the verb takes one, then the query.
@@ -189,6 +194,9 @@ public struct Resolver: Sendable {
     ///   - query: The query, or `nil` for none.
     /// - Returns: What it does, or why it does nothing.
     private func resolveTrusting(_ verb: Verb, target: Target?, query: String?) -> Result<Resolution, Unresolved> {
+        if verb.opensApps {
+            return resolveApp(verb, query: query)
+        }
         let fields = target?.fields ?? [:]
         if let run = verb.run {
             guard !needsQuery(verb, target: target) || !(query ?? "").isEmpty else {
